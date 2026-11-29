@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 
 LOG = logging.getLogger("finanz")
-_letzter: dict = {"zeit": None, "anzahl": 0, "fehler": "", "werte": []}
+_letzter: dict = {"zeit": None, "anzahl": 0, "fehler": "", "werte": [], "fehlschlaege": 0}
 _ausloeser = threading.Event()
 
 
@@ -202,19 +202,37 @@ def schreiben(k: dict, db, senden=_senden_ha, heute: date | None = None) -> list
     praefix = str(cfg.get("praefix") or "finanz").strip().lower().replace(" ", "_")
     werte = berechnen(k, db, heute)
     fehler = ""
-    # parallel senden: jeder Zustand ist eine eigene Anfrage an Home Assistant
+
+    def mit_wiederholung(eid: str, last: dict) -> None:
+        # 502/503/504: Home Assistant startet gerade neu oder ist kurz überlastet → zweimal nachfassen
+        import time
+        import urllib.error
+        for versuch in range(3):
+            try:
+                return senden(eid, last)
+            except urllib.error.HTTPError as e:
+                if e.code not in (502, 503, 504) or versuch == 2:
+                    raise
+            except (urllib.error.URLError, TimeoutError):
+                if versuch == 2:
+                    raise
+            time.sleep(1.5 * (versuch + 1))
+    # parallel senden: jeder Zustand ist eine eigene Anfrage an Home Assistant (höchstens 4 gleichzeitig)
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        auftraege = [pool.submit(senden, x.entity_id(praefix), x.nutzlast()) for x in werte]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        auftraege = [pool.submit(mit_wiederholung, x.entity_id(praefix), x.nutzlast()) for x in werte]
         for a in auftraege:
             try:
                 a.result()
             except Exception as e:  # noqa: BLE001
                 fehler = fehler or str(e)
+    serie = (int(_letzter.get("fehlschlaege") or 0) + 1) if fehler else 0
     _letzter.update(zeit=datetime.now().isoformat(timespec="seconds"), anzahl=0 if fehler else len(werte), fehler=fehler,
-                    werte=[(x.entity_id(praefix), x.nutzlast()["state"], x.einheit) for x in werte])
-    if fehler:
+                    werte=[(x.entity_id(praefix), x.nutzlast()["state"], x.einheit) for x in werte], fehlschlaege=serie)
+    if fehler and serie >= 2:
         LOG.warning("Sensoren nicht geschrieben: %s", fehler)
+    elif fehler:                    # einmaliger Aussetzer (z. B. Neustart von Home Assistant): nächster Lauf holt nach
+        LOG.info("Sensoren diesmal nicht geschrieben: %s", fehler)
     else:
         LOG.debug("%d Sensoren geschrieben", len(werte))
     return werte

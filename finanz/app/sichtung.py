@@ -197,7 +197,7 @@ def _dokumente(db, daten: Path, b: Bericht, alle: bool, bereich: str, modul, tab
         if d["quelle"] in GESCHUETZT and not alle:
             b.geschuetzt += 1
             continue
-        e = modul.erkennen(text)
+        e = modul.erkennen_db(db, text) if hasattr(modul, "erkennen_db") else modul.erkennen(text)
         felder = []
         if e["typ"] != d["typ"]:
             felder.append("Art")

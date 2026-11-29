@@ -166,7 +166,8 @@ personen:
   Sparbeitrag, Umwandlungssatz, Invaliden-, Partner- und Waisenrenten, Todesfallkapital, Jahreslohn, 3a-Saldo,
   3b-Rückkaufswert bzw. -Guthaben, Prämie, Erlebensfall- und Todesfallkapital sowie AHV-Beitragsjahre. Der Stand
   des Dokuments kommt aus «Stichtag», «gültig ab», «Stand» oder «per» – Geburts-, Eintritts- und Bezugsdaten zählen
-  nicht; ohne Stichwort der jüngste 1.1. bzw. 31.12. Das
+  nicht; ohne Stichwort der jüngste 1.1. bzw. 31.12. Nennt ein 3a- oder 3b-Jahresauszug keine Prämie, übernimmt die
+  App sie aus der Police unter Versicherungen (gleiche Policennummer bzw. einzige Spar-Police des Anbieters). Das
   3b-Guthaben wird als Saldo eines Vorsorge-Kontos unter «Vermögen» übernommen (Konto wählbar; eine gleichnamige
   verpfändete 3b unter Wohnen wird nachgeführt), die 3b-Todesfallleistung als «Todesfallkapital Policen»; das
   3a-Guthaben als Saldo eines 3a-Kontos (Feld leer lassen = nur Einstellungen). Auf der Dokumentseite stehen
@@ -631,7 +632,9 @@ Sparte wird aus Text bzw. Bezeichnung erkannt; jedes Feld lässt sich auf der Ve
   Versicherten-Nr., gültig ab, erste Anlaufstelle, Prämienregion); die Zusatzversicherung wird ein eigener Vertrag
   mit Produkten und Rabatten. Familienpolicen (eine KVG-Seite je Person) ergeben Verträge pro Person; die Person
   steht unter «Sie sind versichert für» bzw. «Versicherte Person». Jahresprämie aus «Total pro Fakturaperiode
-  (jährlich)», Kündigungsfrist 3 Monate (Ende Juni bzw. Dezember; nach der Prämienmitteilung bis 30.11.). Die Grundversicherung geht beim Hochladen direkt in den Krankenkassen-Rechner (ein Kind
+  (jährlich)», Modell aus «Rabatt für das Modell …», Ablauf Ende Kalenderjahr, Kündigungsfrist 1 Monat (nach der
+  Prämienmitteilung bis 30.11. auf Ende Jahr). Enthält ein PDF alte und neue Police derselben Person, zählt die mit dem
+  jüngsten «Gültig ab». Verträge ohne Angabe zur Kündigungsfrist erhalten 3 Monate (üblich nach VVG). Die Grundversicherung geht beim Hochladen direkt in den Krankenkassen-Rechner (ein Kind
   unter anderem Namen wird dem einzigen Kind ohne Police zugeordnet). Die Karte zeigt alle Policen mit Grund- und
   Zusatzprämien sowie Empfehlungen: günstigeres Modell bei der gleichen Kasse, Frist 30.11., Unfalldeckung
   (8-Stunden-Regel), Modelle für Kinder, Zusatzversicherungen erst nach Zusage der neuen Kasse kündigen,
@@ -1413,7 +1416,9 @@ Arbeitsspeicher oder hohe Last. Die Messwerte (nur Zeiten und Mengen, keine Inha
 auf fast jeder Seite und im Hintergrund. Ihre Ergebnisse verwendet die App wieder, bis sich etwas ändert: jede
 gespeicherte Änderung an Datenbank oder Konfiguration (auch aus dem Hintergrund) gilt sofort, spätestens nach 10
 Minuten wird ohnehin neu gerechnet. Aufrufe mit und ohne heutiges Datum teilen sich einen Eintrag. Die Karte
-«Leistung» zeigt den Anteil der Treffer. Die Sensoren werden parallel an Home Assistant gesendet.
+«Leistung» zeigt den Anteil der Treffer. Die Sensoren werden parallel an Home Assistant gesendet (höchstens vier
+gleichzeitig); antwortet Home Assistant mit 502–504 (z. B. beim Neustart), versucht die App es zweimal nach und warnt
+erst, wenn auch der nächste Durchlauf scheitert.
 
 **Neu sichten** liest den Text eines Dokuments nur noch neu, wenn bisher keiner gespeichert ist (z. B. bei Scans);
 sonst läuft nur die Erkennung mit dem gespeicherten Text – das PDF ändert sich ja nicht.

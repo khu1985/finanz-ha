@@ -32,6 +32,9 @@ FUNKTIONEN = [
     ("finanzplan", "rechnen"), ("szenarien", "einkauf_optimieren"), ("vorsorge", "pensionsluecke"),
     ("anlage", "pruefen"), ("krankenkasse", "haushalt"), ("steuern", "kapitalbezug_varianten"),
     ("vorschlaege", "sammeln"), ("vorschlaege", "textauszuege"),
+    ("herkunft", "alle"), ("liquiplan", "rechnen"), ("sparplan", "rechnen"), ("steuerzahlung", "auswerten"),
+    ("amortisation", "vergleich"), ("entnahme", "rechnen"), ("pflege", "rechnen"), ("zinsrisiko", "rechnen"),
+    ("konkubinat", "pruefen"),
 ]
 
 

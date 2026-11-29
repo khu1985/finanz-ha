@@ -156,7 +156,8 @@ def pruefen_html(html: str, druckseite: bool = False) -> list[Problem]:
                          8 if zeichen > 25000 else 4))
     for t in lz.tabellen:
         responsiv = "responsiv" in t["klasse"].split()
-        if not responsiv and t["spalten"] > 5:
+        matrix = "matrix" in t["klasse"].split()        # Vergleichstabelle: scrollt gewollt, erste Spalte bleibt stehen
+        if not responsiv and not matrix and t["spalten"] > 5:
             p.append(Problem("Tabelle scrollt auf dem Handy seitlich",
                              f"{t['spalten']} Spalten ohne Kartenansicht", 6))
         if responsiv and t["zeilen"] * max(1, t["spalten"]) > 240:

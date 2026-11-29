@@ -178,6 +178,8 @@ def _anders(erkannt, richtig) -> bool:
     """Weicht der Handwert ab? Beträge mit 0.5 % Toleranz (Rundung, Rappen)."""
     if isinstance(erkannt, (int, float)) and isinstance(richtig, (int, float)):
         return abs(erkannt - richtig) > max(0.005, abs(richtig) * 0.005)
+    if isinstance(erkannt, str) and isinstance(richtig, str):      # «Smile» = «smile», Leerzeichen egal
+        return " ".join(erkannt.split()).casefold() != " ".join(richtig.split()).casefold()
     return erkannt != richtig
 
 

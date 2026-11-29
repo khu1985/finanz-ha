@@ -2846,7 +2846,7 @@ def test_erkennung_aus_textauszuegen_0_61():
           "Jahresfranchise CHF 2'500.00\n4,812.60\n401.05\nTotal pro Fakturaperiode (jährlich)\nTotal Monatsprämie\n"
           "401.05\nGültig ab:\n01.01.2026\n")
     e = vi.erkennen(kk)
-    assert e["praemie_jahr"] == 4812.6 and e["franchise"] == 2500 and e["kuendigungsfrist_monate"] == 3
+    assert e["praemie_jahr"] == 4812.6 and e["franchise"] == 2500 and e["kuendigungsfrist_monate"] == 1 and e["ablauf"] == "2026-12-31"
     # Mobiliar 3b: Gesamtguthaben unter den Anlagen, Projektion = Erlebensfall, Sparprämie ist keine Prämie
     mob = ("Informationen über den Versicherungsvertrag - Police Nr. 12.345.678\n"
            "Wandelbare Sparversicherung und Prämienbefreiung (freie Vorsorge)\nVertragsende: 30.06.2055\n"
@@ -3061,3 +3061,50 @@ def test_stichtag_nicht_geburtsdatum():
     assert dk._stichtag("Datum: 15.02.2026\n" + gd + "Altersguthaben per 31.12.2025") == "2025-12-31"
     assert dk._stichtag(gd) == ""                                   # lieber leer als das Geburtsdatum
     assert dk._stichtag("Geburtsdatum: 01.01.1985") == ""
+
+
+def test_erkennung_aus_textauszuegen_0_68(tmp_path):
+    import dokumente as dk
+    import steuerdokumente as sd
+    import usability as ub
+    import vorschlaege as vs
+    # Atupri: alte und neue Police im selben PDF → neueste; Franchise mit Komma; Modell aus dem Rabatt; Ablauf Ende Jahr
+    seite = ("Versicherungspolice KVG\nAtupri Gesundheitsversicherung\nSie sind versichert für:\nAnna Muster, 01.02.1985\n"
+             "Jahresfranchise CHF {f}\n{jahr}\n{monat}\nTotal pro Fakturaperiode (jährlich)\nTotal Monatsprämie\n{monat}\n"
+             "Der Rabatt für das Modell {m} ist von der Prämie bereits abgezogen\n"
+             "Ohne Unfalldeckung, die Prämienreduktion für den Unfallausschluss beträgt CHF {u}\n"
+             "Ausstellungsgrund:\nGültig ab:\n01.01.{j}\nLegende: AVB Anhang HMO\n")
+    t = (seite.format(f="300.00", jahr="4,800.00", monat="400.00", m="HMO", u="20.00", j=2026) + "\f"
+         + seite.format(f="2,500.00", jahr="3,380.40", monat="281.70", m="CareMed", u="14.00", j=2027))
+    e = vi.erkennen(t)
+    assert (e["praemie_jahr"], e["beginn"], e["ablauf"], e["franchise"], e["modell"], e["unfall_praemie"],
+            e["kuendigungsfrist_monate"]) == (3380.4, "2027-01-01", "2027-12-31", 2500, "hausarzt", 168, 1)
+    # Mobiliar: Prämienübersicht am Schluss; erste Spalte unter dem Sparanteil → lieber nicht erkannt
+    mob = ("Wandelbare Sparversicherung und Prämienbefreiung - Gebundene Vorsorge\nMonatliche\nPrämie\n"
+           "Wandelbare Sparversicherung\nAnlage mit Garantie bis 30.06.2035 (CHF 588.00)\nDie Überschussbeteiligung\n200.00\n"
+           "Geschuldete Prämien\n25.60\nBeitrag zu den Vertragskosten\nGeschuldete Beträge bis 30.06.2055\n")
+    assert vi.praemie_erkennen(mob) == 0
+    assert vi.praemie_erkennen(mob + "Prämienübersicht\nWandelbare Sparversicherung\nPrämienbefreiung bei Erwerbsunfähigkeit\n"
+                               "Beitrag zu den Vertragskosten\n598.40\n21.60\n5.00\n625.00\n") == 7500
+    # Prämienrechnung mit «Periode Betrag»
+    assert vi.praemie_erkennen("Prämienrechnung\nPeriode Betrag\nvon bis CHF\n01.08.2026 31.07.2027 1'234.50\n") == 1234.5
+    # Ohne Angabe: 3 Monate Kündigungsfrist (VVG)
+    assert vi.erkennen("Allianz\nMotorfahrzeugversicherung\nKontrollschild BL 1\nJahresprämie CHF 900.00\n")[
+        "kuendigungsfrist_monate"] == 3
+    # BL-Formular: Betrag in der Zeile nach «Steuerbares Einkommen»
+    w = sd.erkennen("STEUERBARES EINKOMMEN\n(Ziffer 690 abzüglich Ziffer 695)\nP1\n84’300 86’100\n")["werte"]
+    assert (w["steuerbar_kanton"], w["steuerbar_bund"]) == (84300, 86100)
+    # 3b-Jahresauszug ohne Prämie: aus der Police mit derselben Nummer
+    db = vm.verbinden(tmp_path / "f.sqlite")
+    vi.tabellen(db)
+    db.execute("INSERT INTO vertraege (dateiname, hochgeladen, sparte, versicherer, police, praemie_jahr, text) "
+               "VALUES ('p.pdf', '2026-01-01', 'leben_3b', 'Mobiliar', '12.345.678', 7260, 'Freie Vorsorge')")
+    db.commit()
+    auszug = ("Informationen über den Versicherungsvertrag - Police Nr. 12.345.678\n"
+              "Wandelbare Sparversicherung und Prämienbefreiung (freie Vorsorge)\nSäule 3b\nRückkaufswert CHF 40 000.00\n")
+    e = dk.erkennen_db(db, auszug)
+    assert e["typ"] == "saeule3b" and e["werte"]["praemie_3b"] == 7260
+    # Texte: Gross-/Kleinschreibung ist keine Korrektur; Vergleichstabellen (matrix) gelten nicht als Mangel
+    assert not vs._anders("Smile", "smile") and vs._anders("Smile", "Helvetia")
+    html = '<table class="matrix"><thead><tr>' + "<th>a</th>" * 8 + "</tr></thead><tbody></tbody></table>"
+    assert not [p for p in ub.pruefen_html(html) if "seitlich" in p.titel]

@@ -5092,15 +5092,16 @@ def dokumente(k: dict, db, q: dict | None = None) -> str:
             datei = '<span class="leise">–</span>'
         dup_txt = (f' <span class="status-stb fehlt" title="gleicher Inhalt wie ein älteres Dokument">Duplikat</span>'
                    if e.duplikat_von else "")
+        datum = e.datum[8:10] + "." + e.datum[5:7] + "." + e.datum[:4] if len(e.datum) >= 10 else e.datum
+        unter = " · ".join(x for x in (e.bereich, e.art, e.person, datum) if x)
+        # Art, Person und Datum unter dem Titel: auf dem Handy eine kurze Karte statt sieben Zeilen
         zeilen.append([auswahl_zelle(e.schluessel),
-                       f'<span>{escape(e.bereich)} · <a href="{escape(e.link)}">{escape(e.titel)}</a>{dup_txt}</span>',
-                       escape(e.art), escape(e.person or "–"), escape(e.datum[8:10] + "." + e.datum[5:7] + "." + e.datum[:4]
-                                                                       if len(e.datum) >= 10 else e.datum or "–"),
+                       f'<a href="{escape(e.link)}">{escape(e.titel)}</a>{dup_txt}<br><small class="leise">{escape(unter)}</small>',
                        datei, loesch_knopf(e.schluessel, f"{e.titel} löschen?")])
     if not zeilen:
         return kpis + reiter + karte("Dokumente", '<p class="leer">Keine Einträge.</p>')
     bereich_name = vw.BEREICHE.get(filt, "")
-    tab = tabelle(["", "Dokument", "Art", "Person", "Datum", "Datei", ""], zeilen, zahlen_ab=9, filter=True)
+    tab = tabelle(["", "Dokument", "Datei", ""], zeilen, zahlen_ab=9, filter=True, responsiv=False)
     extra = ""
     if dup:
         extra = ('<button class="zweit klein" name="aktion" value="duplikate" onclick="return confirm('

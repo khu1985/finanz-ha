@@ -1,5 +1,25 @@
 # Änderungen
 
+## 0.69.0 – 2026-11-29
+
+Aus den Vorschlägen 0.68.2:
+- **Krankenkasse (Atupri):** Enthält ein PDF alte und neue Police derselben Person, zählt die neueste (Prämie, Beginn,
+  Modell, Franchise, Unfallanteil). Franchise mit Komma als Tausendertrennung («2,500.00»), Modell aus «Rabatt für das
+  Modell …», Ablauf Ende Kalenderjahr, Kündigungsfrist 1 Monat (bis 30.11. auf Ende Jahr).
+- **Mobiliar-Sparversicherung:** Monatsprämie aus der Prämienübersicht am Schluss; passt die Summe nicht zum
+  Sparanteil, bleibt die Prämie leer statt falsch. 3a-/3b-Jahresauszüge ohne Prämie übernehmen sie aus der Police
+  unter Versicherungen.
+- **Prämienrechnungen** mit Tabelle «Periode Betrag» (Helvetia); Verträge ohne Angabe zur Kündigungsfrist erhalten
+  3 Monate.
+- **Steuererklärung BL:** steuerbares Einkommen auch, wenn die Beträge in der Zeile nach der Beschriftung stehen.
+- **Vorschläge:** Gross-/Kleinschreibung gilt nicht mehr als Korrektur («Smile» = «smile»).
+- **Sensoren:** bei 502–504 von Home Assistant zweimal nachfassen, höchstens vier Anfragen gleichzeitig; Warnung erst
+  nach zwei Fehlschlägen in Folge.
+- **Tempo:** Herkunft der Werte, Liquidität, Sparplan, Steuerzahlungen, Amortisation, Entnahmeplan, Pflege,
+  Zinsrisiko und Konkubinat-Check werden zwischengespeichert.
+- **Dokumente:** Bereich, Art, Person und Datum unter dem Titel – am Handy eine kompakte Liste statt langer Karten.
+- **UX-Prüfung:** Vergleichstabellen mit fester erster Spalte gelten nicht mehr als «scrollt seitlich».
+
 ## 0.68.2 – 2026-11-22
 
 - **Stand von Vorsorgeausweisen:** Die App nahm teils das Geburtsdatum als Stand («Geburtsdatum» enthält «datum»,

@@ -361,10 +361,48 @@ ZIELE = {
 
 # ---------------------------------------------------------------- Speicher
 
+def _nur_ziffern(t: str) -> str:
+    return re.sub(r"\D", "", t or "")
+
+
+def beitrag_aus_police(db, text: str, typ: str, anbieter: str = "") -> float | None:
+    """Jahresauszüge (z. B. Mobiliar «Informationen über den Versicherungsvertrag») nennen die Prämie oft nicht – die
+    Police unter Versicherungen schon: gleiche Policennummer, sonst die einzige Spar-Police desselben Anbieters mit
+    derselben Vorsorgeart (gebunden = 3a, frei = 3b)."""
+    try:
+        vertraege = [v for v in vi.alle(db) if v.get("sparte") == "leben_3b" and float(v.get("praemie_jahr") or 0) > 0]
+    except Exception:  # noqa: BLE001
+        return None
+    nummern = {_nur_ziffern(m) for m in re.findall(r"Police(?:n)?[- ]?(?:Nr\.?|nummer)\s*:?\s*([0-9][0-9. ]{4,20}[0-9])",
+                                                    text, re.I)}
+    nummern.discard("")
+    for v in vertraege:
+        if nummern and _nur_ziffern(v.get("police", "")) in nummern:
+            return float(v["praemie_jahr"])
+    gebunden = typ == "saeule3a"
+    def ist_gebunden(v: dict) -> bool:
+        t = " ".join(str(v.get(x) or "") for x in ("notiz", "text", "dateiname")).lower()
+        return bool(re.search(r"gebundene vorsorge|säule 3a|\b3a\b", t))
+    passend = [v for v in vertraege if anbieter and anbieter.lower() in str(v.get("versicherer") or "").lower()
+               and ist_gebunden(v) == gebunden]
+    return float(passend[0]["praemie_jahr"]) if len(passend) == 1 else None
+
+
+def erkennen_db(db, text: str) -> dict:
+    """Wie `erkennen`, ergänzt um Werte aus den übrigen Daten (Prämie der zugehörigen Police)."""
+    e = erkennen(text)
+    schl = {"saeule3a": "beitrag_3a", "saeule3b": "praemie_3b"}.get(e["typ"])
+    if schl and schl not in e["werte"]:
+        b = beitrag_aus_police(db, text, e["typ"], e.get("anbieter", ""))
+        if b and (e["typ"] == "saeule3b" or b <= 40000):
+            e["werte"][schl] = round(b, 2)
+    return e
+
+
 def hochladen(db, daten: Path, dateiname: str, inhalt: bytes) -> int:
     tabellen(db)
     text = vi.text_auslesen(dateiname, inhalt)
-    e = erkennen(text)
+    e = erkennen_db(db, text)
     name = vi._sicherer_name(dateiname)
     cur = db.execute(
         "INSERT INTO vorsorge_dok (dateiname, hochgeladen, typ, person, anbieter, stichtag, werte, quelle, text) "

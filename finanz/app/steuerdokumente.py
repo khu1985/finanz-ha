@@ -147,10 +147,22 @@ def erkennen(text: str) -> dict:
         erg["person"] = m.group(1).strip()
     zeilen = text.splitlines()
     # Steuerbares Einkommen: Kanton und Bund oft in einer Zeile oder getrennt beschriftet
-    for z in zeilen:
+    for i, z in enumerate(zeilen):
         if not re.search(r"steuerbares einkommen", z, re.I):
             continue
         werte = [w for w in _betraege(re.split(r"steuerbares einkommen", z, flags=re.I)[-1]) if w >= 1000]
+        if not werte:
+            # Formular (z. B. BL): Beträge stehen in den Zeilen danach – nur reine Betragszeilen, Hinweise in
+            # Klammern («Ziffer 690 abzüglich Ziffer 695») und kurze Codes überspringen
+            for folge in zeilen[i + 1:i + 6]:
+                f = folge.strip()
+                if not f or f.startswith("(") or re.fullmatch(r"[A-Z]?\d{0,3}", f):
+                    continue
+                if re.search(r"[A-Za-zÄÖÜäöü]{3}", f):
+                    break
+                werte = [w for w in _betraege(f) if w >= 1000]
+                if werte:
+                    break
         zl = z.lower()
         if "bund" in zl and not re.search(r"staat|kanton", zl):
             if werte:

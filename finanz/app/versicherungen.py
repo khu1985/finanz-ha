@@ -92,10 +92,13 @@ def kantonale_gebaeudeversicherung(text: str) -> str:
 
     Nur der Briefkopf zählt: private Gebäudepolicen erwähnen die kantonale Versicherung oft im Text."""
     kopf = "\n".join((text or "").strip().splitlines()[:12])[:800]
-    for muster, name in KANTONALE_GEBAEUDEVERSICHERUNGEN:
-        if re.search(muster, kopf, re.I | re.M):
+    for muster, name in _KANTONAL_RE:
+        if muster.search(kopf):
             return name
     return ""
+
+
+_KANTONAL_RE = [(re.compile(m, re.I | re.M), n) for m, n in KANTONALE_GEBAEUDEVERSICHERUNGEN]
 
 
 VERSICHERER = [
@@ -303,6 +306,35 @@ def _erstes_datum(text: str, stichworte: str) -> str:
     return ""
 
 
+_ALLEIN = r"(?m)^\s*(?:CHF\s*)?(\d{1,3}(?:[ '’]\d{3})*[.,]\d{2})\s*$"
+
+
+def _mobiliar_monatspraemie(text: str) -> float:
+    """Monatsprämie einer Mobiliar-Sparversicherung. Bevorzugt die Prämienübersicht am Schluss (Sparversicherung,
+    Prämienbefreiung, Vertragskosten und ggf. Total); sonst die Beträge der Spalte «Monatliche Prämie». Die Prämie ist
+    nie kleiner als der Sparanteil «Anlage mit Garantie … (CHF x)»."""
+    m = re.search(r"Anlage mit Garantie[^\n(]*\((?:CHF|Fr\.)?\s*(\d{1,3}(?:[ '’]\d{3})*[.,]\d{2})\)", text)
+    spar = zahl(m.group(1)) if m else 0.0
+    kandidaten = []
+    for m in re.finditer(r"Prämienübersicht\s*\n\s*Wandelbare Sparversicherung[^\n]*\n(?:[^\n]*\n){0,3}?"
+                         r"[^\n]*Vertragskosten[^\n]*\n((?:[^\n]*\n?){0,8})", text, re.I):
+        werte = [zahl(x) for x in re.findall(_ALLEIN, m.group(1))]
+        werte = [w for w in werte if 0 < w < 5000]
+        if len(werte) >= 4 and abs(sum(werte[:3]) - werte[3]) < 0.06:
+            kandidaten.append(werte[3])
+        elif len(werte) >= 3:
+            kandidaten.append(sum(werte[:3]))
+    m = re.search(r"Monatliche\s*\n\s*Prämie\s*\n(.*?)(?:Geschuldete Beträge|Prämienübersicht\s*\n\s*Wandelbare)", text, re.S)
+    if m:
+        werte = [w for w in (zahl(x) for x in re.findall(_ALLEIN, m.group(1))) if 1 <= w < 5000]
+        if 2 <= len(werte) <= 5:
+            kandidaten.append(sum(werte))
+    for w in kandidaten:
+        if w >= spar:
+            return w
+    return -1.0 if kandidaten or spar else 0.0      # Beträge passen nicht zusammen → lieber nicht erkannt
+
+
 def praemie_erkennen(text: str) -> float:
     kandidaten = []
     for zeile in text.splitlines():
@@ -324,12 +356,24 @@ def praemie_erkennen(text: str) -> float:
                        else 3 if re.search(r"jahresprämie|total|gesamtprämie", z) else 1)
             kandidaten.append((gewicht, wert * faktor))
     # Mobiliar-Police: Spalte «Monatliche Prämie» – Sparversicherung, Prämienbefreiung, Vertragskosten → Summe × 12
-    m = re.search(r"Monatliche\s*\n\s*Prämie\s*\n(.*?)(?:Geschuldete Beträge|Prämienübersicht\s*\n\s*Wandelbare)", text, re.S)
-    if m and re.search(r"wandelbare sparversicherung", text, re.I):
-        werte = [zahl(x) for x in re.findall(r"(?m)^\s*(\d{1,3}(?:[ '’]\d{3})*[.,]\d{2})\s*$", m.group(1))]
-        werte = [w for w in werte if 1 <= w < 5000]
-        if 2 <= len(werte) <= 5:
-            return round(sum(werte) * 12, 2)
+    if re.search(r"wandelbare sparversicherung", text, re.I):
+        mob = _mobiliar_monatspraemie(text)
+        if mob > 0:
+            return round(mob * 12, 2)
+        if mob < 0:
+            return 0.0
+    # Prämienrechnung mit Tabelle «Periode Betrag»: «01.08.2026 31.07.2027 1'234.50»
+    m = re.search(r"Periode\s+Betrag[\s\S]{0,120}?" + DATUM + r"\s*(?:-|–|bis)?\s*" + DATUM + r"\s+(?:CHF\s*)?"
+                  r"(\d{1,3}(?:['’ ]?\d{3})*[.,]\d{2})", text, re.I)
+    if m:
+        try:
+            von, bis = date.fromisoformat(datum_iso(m.group(1))), date.fromisoformat(datum_iso(m.group(2)))
+            monate = max(1, round(((bis - von).days + 1) / 30.44))
+            betrag = zahl(m.group(3))
+            if betrag >= 10:
+                kandidaten.append((5, round(betrag * 12 / monate, 2) if monate < 12 else betrag))
+        except (ValueError, AttributeError):
+            pass
     # Prämie vor Abgaben, danach «Jahresprämie» allein mit dem Total inkl. Stempelabgabe (z. B. smile)
     if re.search(r"gesetzliche abgaben|stempelabgabe", text, re.I):
         m = list(re.finditer(r"(?mi)^\s*(?:deine |ihre )?jahresprämie\s*$\n\s*(?:CHF|Fr\.)?\s*" + r"([0-9'’ ]+[.,][0-9]{2})", text))
@@ -381,7 +425,8 @@ def _kk_seite(seite: str) -> dict:
     m = re.search(r"Versicherten-?Nr\.?:?\s*\n?\s*([0-9][0-9’'.\s]{3,20}[0-9])", t)
     if m:
         e["police"] = re.sub(r"[’'\s]", "", m.group(1))
-    m = re.search(r"Gültig ab:?\s*\n?\s*(\d{1,2}\.\d{1,2}\.\d{4})", t)
+    # «Gültig ab:» steht teils vor «Ausstellungsgrund:» – das Datum folgt dann erst nach dessen Wert
+    m = re.search(r"Gültig ab:?\s*\n?(?:\s*[^\n\d]*\n){0,2}\s*(\d{1,2}\.\d{1,2}\.\d{4})", t)
     if m:
         e["gueltig_ab"] = datum_iso(m.group(1))
     return e
@@ -394,19 +439,24 @@ def _kk_eine(text: str, k: str, vvg: list[str]) -> dict:
     versicherer = next((n for n in VERSICHERER if re.search(rf"\b{re.escape(n)}\b", text, re.I)), "")
     erg = {"sparte": "kvg", "versicherer": versicherer, **_kk_seite(k)}
     erg["beginn"] = erg.pop("gueltig_ab", "")
-    # Grundversicherung (KVG Art. 7): 3 Monate auf Ende Juni bzw. Dezember; nach der Prämienmitteilung zusätzlich
-    # 1 Monat auf Ende Jahr (Eingang bis 30.11.) – die App rechnet mit der sicheren Frist
-    erg["kuendigungsfrist_monate"] = 3
+    if erg["beginn"]:
+        erg["ablauf"] = f"{erg['beginn'][:4]}-12-31"          # Grundversicherung gilt je Kalenderjahr
+    # Grundversicherung (KVG Art. 7): nach der Prämienmitteilung 1 Monat auf Ende Jahr (Eingang bis 30.11.)
+    erg["kuendigungsfrist_monate"] = 1
     m = re.search(r"Obligatorische Krankenpflege,?\s*([^\n]+)", k, re.I)
     produkt = m.group(1).strip() if m else ""
-    for quelle in (produkt, k):
+    m = re.search(r"Rabatt für das Modell\s+([^\n]+?)\s+ist", k, re.I)
+    rabatt_modell = m.group(1).strip() if m else ""
+    for quelle in (rabatt_modell, produkt, k):
         treffer = next((modell for muster, modell in KK_MODELLE if quelle and re.search(muster, quelle, re.I)), None)
         if treffer:
             erg["modell"] = treffer
             break
-    m = re.search(r"Jahresfranchise\D{0,10}" + BETRAG, k, re.I) or re.search(r"franchise\D{0,20}" + BETRAG, k, re.I)
+    # Betrag mit Komma als Tausendertrennung (Atupri: «CHF 2,500.00») bzw. Apostroph
+    m = re.search(r"Jahresfranchise\D{0,10}" + _BETRAG_KK, k, re.I) or \
+        re.search(r"Jahresfranchise\D{0,10}" + BETRAG, k, re.I) or re.search(r"franchise\D{0,20}" + BETRAG, k, re.I)
     if m:
-        erg["franchise"] = zahl(m.group(1))
+        erg["franchise"] = _kk_zahl(m.group(1)) if re.fullmatch(_BETRAG_KK, m.group(1)) else zahl(m.group(1))
     tk = k.lower()
     if re.search(r"ohne unfall", tk):
         erg["unfall_eingeschlossen"] = 0
@@ -424,7 +474,7 @@ def _kk_eine(text: str, k: str, vvg: list[str]) -> dict:
         teile.append(f"Prämienregion {m.group(1).strip()} {m.group(2)}")
     if produkt:
         teile.append(f"Produkt: {produkt}")
-    teile.append("Kündigung: 3 Monate auf Ende Semester; nach der Prämienmitteilung bis 30.11. auf Ende Jahr")
+    teile.append("Kündigung: nach der Prämienmitteilung bis 30.11. auf Ende Jahr (sonst 3 Monate auf Ende Semester)")
     erg["notiz"] = "; ".join(teile)
     if vvg:
         v = vvg[0]
@@ -462,12 +512,26 @@ def _seiten_kk(text: str) -> tuple[list[str], list[str]]:
     return kvg, vvg
 
 
+def _neueste_seiten(seiten: list[str]) -> list[str]:
+    """Enthält ein PDF alte und neue Police derselben Person (z. B. 2026 und 2027), nur die mit dem jüngsten
+    «Gültig ab» behalten – Reihenfolge der Personen bleibt."""
+    beste: dict[str, tuple[str, int]] = {}
+    for i, s_ in enumerate(seiten):
+        e = _kk_seite(s_)
+        schl = (e.get("person") or f"#{i}").lower()
+        if schl not in beste or e.get("gueltig_ab", "") > _kk_seite(seiten[beste[schl][1]]).get("gueltig_ab", ""):
+            beste[schl] = (e.get("gueltig_ab", ""), i)
+    behalten = sorted(i for _, i in beste.values())
+    return [seiten[i] for i in behalten]
+
+
 def kk_policen(text: str) -> list[dict]:
     """Krankenkassen-Police mit Grund- und Zusatzversicherung (z. B. Atupri, CSS, Helsana …) – pro versicherte
     Person (Familienpolice: eine KVG-Seite je Person). Zusatzversicherungen stehen unter `_zusatz`."""
     kvg, vvg = _seiten_kk(text)
     if not kvg:
         return []
+    kvg, vvg = _neueste_seiten(kvg), _neueste_seiten(vvg)
     erg = []
     for i, k in enumerate(kvg):
         person = _kk_seite(k).get("person", "")
@@ -506,7 +570,10 @@ def erkennen(text: str, person: str | None = None) -> dict:
                     continue
                 kk[schluessel] = wert
         return kk
-    return _erwerbsunfaehigkeit(_allgemein(text) | iv_erkennen(text))
+    erg = _erwerbsunfaehigkeit(_allgemein(text) | iv_erkennen(text))
+    if "kuendigungsfrist_monate" not in erg and erg.get("sparte") not in ("kvg", "sonstiges"):
+        erg["kuendigungsfrist_monate"] = 3          # üblich nach VVG bzw. AVB, wenn die Police nichts sagt
+    return erg
 
 
 _IV_WORT = r"(?:erwerbsunf\w*|invalid\w*|\bEU[- ]rente|\bIV[- ]rente|arbeitsunf\w*|erwerbsausfall\w*)"
