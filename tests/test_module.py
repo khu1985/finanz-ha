@@ -3108,3 +3108,45 @@ def test_erkennung_aus_textauszuegen_0_68(tmp_path):
     assert not vs._anders("Smile", "smile") and vs._anders("Smile", "Helvetia")
     html = '<table class="matrix"><thead><tr>' + "<th>a</th>" * 8 + "</tr></thead><tbody></tbody></table>"
     assert not [p for p in ub.pruefen_html(html) if "seitlich" in p.titel]
+
+
+def test_perspektiven_0_70(k, tmp_path):
+    import generationen as ge
+    import kurz
+    import nebenerwerb as ne
+    import sparziele as sz
+    import umzug as uz
+    kk = copy.deepcopy(k)
+    n0 = kk["personen"][0]["name"]
+    # Erben & Schenken
+    kk["generationen"] = {"posten": [
+        {"art": "erbe", "person": n0, "wer": "Eltern", "betrag": 200000, "jahr": 2040},
+        {"art": "schenkung", "person": n0, "wer": "Kind", "betrag": 50000, "jahr": 2035},
+        {"art": "unterstuetzung", "person": n0, "wer": "Mutter", "betrag": 6000, "jahr": 2027, "bis": 2031}]}
+    p = ge.rechnen(kk, date(2026, 12, 1))
+    assert p.rein == 200000 and p.raus == 50000 + 5 * 6000 and p.jahre[2027] == -6000
+    assert any("Vermögensverzicht" in h for h in p.hinweise) or not p.verzicht
+    # Sparziele
+    db = vm.verbinden(tmp_path / "f.sqlite")
+    kk["sparziele"] = [{"name": "Küche", "betrag": 30000, "datum": "2028-06", "stand": 6000},
+                       {"name": "Erreicht", "betrag": 1000, "datum": "2027-01", "stand": 1500}]
+    z = sz.rechnen(kk, db, date(2026, 12, 1))
+    assert z[0].name == "Erreicht" and z[0].status == "gruen"
+    assert z[1].monate == 18 and z[1].noetig_monat == round(24000 / 18)
+    assert kurz.satz("sparziele", kk, db).startswith("2 Ziele")
+    # Nebenerwerb: Freigrenze, sinkende Skala, voller Satz
+    w = ne.werte(kk)
+    assert ne.ahv_beitrag(2000, True, w) == 0 and ne.ahv_beitrag(80000, False, w) == 8000
+    assert ne.ahv_beitrag(5000, False, w) == 530 and ne.ahv_beitrag(5000, True, w) == round(5000 * 0.05371)
+    kk["nebenerwerb"] = [{"person": n0, "gewinn": 90000, "art": "haupt"}]
+    f = ne.rechnen(kk)[0]
+    assert f.ahv == 9000 and f.dreia_max == round(min(36288, 81000 * 0.2)) and f.netto < 81000
+    # Umzug: Gemeindesteuer folgt dem Steuerfuss
+    kk["steuern"]["gemeindesteuerfuss"] = 60
+    for e in kk["steuern"].get("personen") or []:
+        e.pop("gemeindesteuerfuss", None)
+    basis = uz.steuern_bei(kk, None)
+    assert uz.steuern_bei(kk, 60) == basis and uz.steuern_bei(kk, 40) < basis
+    kk["umzug"] = {"wohnkosten_heute": 2000, "gemeinden": [{"name": "Musterdorf", "steuerfuss": 40}]}
+    g = uz.vergleich(kk, db)
+    assert g[1].differenz == g[1].steuern - g[0].steuern < 0

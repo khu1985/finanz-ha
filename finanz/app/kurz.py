@@ -171,12 +171,50 @@ def _pflege(k, db) -> str:
             + ", ".join(teile) + ".")
 
 
+def _sparziele(k, db) -> str:
+    import sparziele as sz
+    z = sz.rechnen(k, db)
+    if not z:
+        return "Noch keine Sparziele – Ziel mit Betrag und Datum erfassen, die App rechnet den Betrag pro Monat."
+    noetig, sparen = sz.tragbar(k, z)
+    return (f"{len(z)} Ziel{'' if len(z) == 1 else 'e'}, zusammen {_chf(noetig)} pro Monat nötig"
+            + (f" – {_chf(noetig - sparen)} mehr als geplant." if noetig > sparen else " – im geplanten Sparen enthalten."))
+
+
+def _umzug(k, db) -> str:
+    import umzug as uz
+    g = uz.vergleich(k, db)
+    if len(g) < 2:
+        return "Gemeinden mit Steuerfuss, Prämienregion, Wohnkosten und Arbeitsweg erfassen und mit heute vergleichen."
+    b = min(g[1:], key=lambda x: x.differenz)
+    if b.differenz < 0:
+        return f"Am günstigsten: {b.name}, {_chf(-b.differenz)} pro Jahr weniger als heute."
+    return f"Heute ist am günstigsten; {b.name} kostet {_chf(b.differenz)} pro Jahr mehr."
+
+
+def _nebenerwerb(k, db) -> str:
+    import nebenerwerb as ne
+    f = ne.rechnen(k)
+    if not f:
+        return "Gewinn eines Nebenerwerbs erfassen – die App zeigt AHV-Beiträge, Steuern und was bleibt."
+    return "; ".join(f"{x.person}: von {_chf(x.gewinn)} bleiben {_chf(x.netto)}" for x in f) + "."
+
+
+def _generationen(k, db) -> str:
+    import generationen as ge
+    p = ge.rechnen(k)
+    if not p.posten:
+        return ""
+    return f"Erwartet bzw. erhalten {_chf(p.rein)}, an Kinder und Eltern {_chf(p.raus)} (heutige Franken)."
+
+
 SAETZE = {"budget": _budget, "vermoegen": _vermoegen, "steuern": _steuern, "vorsorge": _vorsorge,
           "wohnen": _wohnen, "versicherungen": _versicherungen, "kinder": _kinder, "fahrzeuge": _fahrzeuge,
           "finanzplan": None, "nachlass": None, "konkubinat": _konkubinat,
           "liquiditaet": _liquiditaet, "sparplan": _sparplan, "steuerzahlung": _steuerzahlung,
           "steuererklaerung": _steuererklaerung, "lebensereignisse": _lebensereignisse, "entnahme": _entnahme,
-          "pflege": _pflege}
+          "pflege": _pflege, "sparziele": _sparziele, "umzug": _umzug, "nebenerwerb": _nebenerwerb,
+          "generationen": _generationen}
 
 
 def satz(pfad: str, k: dict, db) -> str:

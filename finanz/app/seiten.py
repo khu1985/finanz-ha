@@ -36,13 +36,14 @@ NAVIGATION = [
 REITER = [
     [("", "Heute"), ("checklisten", "Checklisten"), ("bericht", "Jahresbericht"), ("berater", "Berater")],
     [("budget", "Budget"), ("liquiditaet", "Liquidität 12 Monate")],
-    [("vermoegen", "Vermögen"), ("sparplan", "Sparen & Anlegen")],
+    [("vermoegen", "Vermögen"), ("sparplan", "Sparen & Anlegen"), ("sparziele", "Sparziele")],
     [("steuern", "Planung und Dokumente"), ("steuerzahlung", "Steuern bezahlen"), ("steuererklaerung", "Steuererklärung")],
     [("vorsorge", "Vorsorge"), ("entnahme", "Entnahmeplan"), ("pflege", "Pflege im Alter")],
     [("finanzplan", "Finanzplan"), ("szenarien", "Rechner"), ("simulationen", "Simulationen"),
-     ("lebensereignisse", "Lebensereignisse")],
-    [("wohnen", "Wohnen"), ("solar", "Solar & vZEV"), ("fahrzeuge", "Fahrzeuge")],
-    [("nachlass", "Nachlass"), ("konkubinat", "Konkubinat"), ("verfuegungen", "Verfügungen"),
+     ("lebensereignisse", "Lebensereignisse"), ("nebenerwerb", "Nebenerwerb")],
+    [("wohnen", "Wohnen"), ("solar", "Solar & vZEV"), ("fahrzeuge", "Fahrzeuge"), ("umzug", "Umzug")],
+    [("nachlass", "Nachlass"), ("konkubinat", "Konkubinat"), ("generationen", "Erben & Schenken"),
+     ("verfuegungen", "Verfügungen"),
      ("notfall", "Notfallordner")],
     [("einstellungen", "Einstellungen"), ("datenqualitaet", "Datenqualität"), ("annahmen", "Annahmen"),
      ("daten", "Daten & Import"), ("vorschlaege", "Vorschläge"), ("protokoll", "Protokoll"), ("aenderungen", "Änderungen")],
@@ -56,7 +57,7 @@ UNTERTEILE: dict[str, list[tuple[str, str, list[str]]]] = {
     "vermoegen": [("ueberblick", "Überblick", ["Vermögen pro Person", "Verlauf", "Nach Art"]),
                   ("konten", "Konten", ["Konten"]),
                   ("erfassen", "Erfassen & Import", ["Saldo erfassen", "Bank-Import", "CSV importieren"]),
-                  ("anlagen", "3a & Anlagen", ["Säule 3a", "Wertschriften", "Anlage-Check"])],
+                  ("anlagen", "3a & Anlagen", ["Säule 3a", "Wertschriften", "Nachhaltigkeit", "Anlage-Check"])],
     "wohnen": [("tragbarkeit", "Tragbarkeit", ["Tragbarkeit"]),
                ("amortisation", "Amortisation", ["Amortisation"]),
                ("zinsrisiko", "Zinsrisiko", ["Zinsrisiko"]),
@@ -949,6 +950,194 @@ def pflege_seite(k: dict, db) -> str:
     return "".join(teile)
 
 
+def _liste_form(name: str, felder: list[str], knopf: str = "Hinzufügen") -> str:
+    return (f'<form method="post" action="liste/{name}" class="vergleich-form"><input type="hidden" name="aktion" '
+            f'value="neu"><div class="felder">{"".join(felder)}</div><div class="zeile"><button>{knopf}</button></div>'
+            '</form>')
+
+
+def _weg_knopf(name: str, nr: int, frage: str) -> str:
+    return (f'<form method="post" action="liste/{name}" class="inline"><input type="hidden" name="aktion" value="weg">'
+            f'<input type="hidden" name="nr" value="{nr}"><button class="zweit klein loeschen" title="löschen" aria-label="löschen" '
+            f'onclick="return confirm(\'{escape(frage)}\')">✕</button></form>')
+
+
+def _person_wahl(k: dict, gewaehlt: str = "") -> str:
+    return "".join(f'<option{" selected" if p["name"] == gewaehlt else ""}>{escape(p["name"])}</option>'
+                   for p in k["personen"])
+
+
+def generationen_seite(k: dict, db) -> str:
+    import generationen as ge
+    p = ge.rechnen(k)
+    teile = []
+    if p.posten:
+        kpis = (f'<div class="kpis">{kpi(chf(p.rein), "erwartet bzw. erhalten")}'
+                f'{kpi(chf(p.raus), "an Kinder und Eltern")}'
+                + "".join(kpi(("+" if v >= 0 else "") + chf(v), f"{escape(n)} bis zur Pensionierung")
+                          for n, v in p.bis_pension.items() if v) + "</div>")
+        zeilen = [[escape(ge.ARTEN.get(x.art, x.art)), escape(x.person), escape(x.wer),
+                   chf(x.betrag) + (" pro Jahr" if x.art == "unterstuetzung" else ""),
+                   str(x.jahr) + (f"–{x.bis}" if x.art == "unterstuetzung" and x.bis != x.jahr else ""),
+                   _weg_knopf("generationen", x.nr, "Posten löschen?")] for x in p.posten]
+        teile.append(karte("Geld zwischen den Generationen", kpis + tabelle(
+            ["Art", "Person", "von / an", "Betrag", "Jahr", ""], zeilen, zahlen_ab=3)))
+        if len(p.jahre) > 1:
+            teile.append(karte("Jahr für Jahr", tabelle(["Jahr", "netto"], [[str(j), ("+" if v >= 0 else "") + chf(v)]
+                                                                         for j, v in p.jahre.items()], zahlen_ab=1),
+                               zu=True, kurz=f"{len(p.jahre)} Jahre"))
+    arten = "".join(f'<option value="{a}">{escape(t)}</option>' for a, t in ge.ARTEN.items())
+    form = _liste_form("generationen", [
+        f'<label>Art<select name="art">{arten}</select></label>',
+        f'<label>Person<select name="person">{_person_wahl(k)}</select></label>',
+        '<label>von bzw. an<input name="wer" placeholder="z. B. Eltern, Kind" required></label>',
+        '<label>Betrag (pro Jahr bei Unterstützung)<input name="betrag" inputmode="numeric" required></label>',
+        f'<label>Jahr<input name="jahr" inputmode="numeric" value="{date.today().year}" required></label>',
+        '<label>bis Jahr (Unterstützung)<input name="bis" inputmode="numeric"></label>'])
+    teile.append(karte("Posten erfassen", form, zu=bool(p.posten)))
+    teile.append(karte("Hinweise", hinweisliste(p.hinweise)))
+    teile.append('<p class="leise">Heutige Franken, ohne Rendite. Vereinfachte Übersicht, keine Rechts- oder '
+                 'Steuerberatung.</p>')
+    return "".join(teile)
+
+
+def sparziele_seite(k: dict, db) -> str:
+    import sparziele as sz
+    import vermoegen as vm
+    ziele = sz.rechnen(k, db)
+    teile = []
+    if ziele:
+        noetig, sparen = sz.tragbar(k, ziele)
+        kpis = (f'<div class="kpis">{kpi(chf(noetig), "nötig pro Monat für alle Ziele", ampel=am.GRUEN if noetig <= sparen else am.GELB)}'
+                f'{kpi(chf(sparen), "geplantes Sparen pro Monat")}'
+                f'{kpi(str(sum(1 for z in ziele if z.status == am.GRUEN)) + " von " + str(len(ziele)), "Ziele erreicht")}</div>')
+        zeilen = []
+        for z in ziele:
+            balken = (f'<div class="fortschritt" role="progressbar" aria-valuenow="{z.fortschritt:.0f}" aria-valuemin="0" '
+                      f'aria-valuemax="100"><i style="width:{z.fortschritt:.0f}%"></i></div>')
+            stand = (f'{chf(z.stand)}<br><small class="leise">Konto {escape(z.konto)}</small>' if z.konto else
+                     f'<form method="post" action="liste/sparziele" class="inline"><input type="hidden" name="aktion" '
+                     f'value="aendern"><input type="hidden" name="nr" value="{z.nr}"><input name="stand" '
+                     f'aria-label="Stand {escape(z.name)}" value="{z.stand:.0f}" inputmode="numeric" style="width:6em">'
+                     '<button class="zweit klein">✓</button></form>')
+            zeilen.append([f'{licht(z.status)} <b>{escape(z.name)}</b>', chf(z.betrag), f"{z.datum:%m.%Y}", stand,
+                           balken + f'<small>{z.fortschritt:.0f} %</small>',
+                           "erreicht" if z.status == am.GRUEN else chf(z.noetig_monat),
+                           _weg_knopf("sparziele", z.nr, f"Ziel {z.name} löschen?")])
+        hinw = []
+        if noetig > sparen:
+            hinw.append(f"Die Ziele brauchen zusammen {chf(noetig - sparen)} pro Monat mehr als das geplante Sparen – "
+                        "Datum verschieben, Betrag senken oder das Sparen erhöhen.")
+        hinw.append("Für Ziele in weniger als fünf Jahren ein Sparkonto statt Wertschriften – Kursschwankungen haben "
+                    "keine Zeit, sich zu erholen.")
+        teile.append(karte("Sparziele", kpis + tabelle(["Ziel", "Betrag", "bis", "Stand", "Fortschritt",
+                                                        "nötig pro Monat", ""], zeilen, zahlen_ab=1, responsiv=True)
+                           + hinweisliste(hinw)))
+    konten = "".join(f"<option>{escape(x['name'])}</option>" for x in vm.konten(db)
+                     if not x.get("aufgeloest") and x["art"] in ("bank", "kindersparen", "depot"))
+    form = _liste_form("sparziele", [
+        '<label>Ziel<input name="name" placeholder="z. B. Küche, Auto, Reise" required></label>',
+        '<label>Betrag<input name="betrag" inputmode="numeric" required></label>',
+        '<label>bis (Monat)<input name="datum" type="month" required></label>',
+        f'<label>Konto (optional)<select name="konto"><option value="">– Stand von Hand –</option>{konten}</select></label>',
+        '<label>Stand heute<input name="stand" inputmode="numeric"></label>'])
+    teile.append(karte("Ziel erfassen", form + '<p class="leise">Mit einem Konto zählt dessen Saldo als Stand.</p>',
+                       zu=bool(ziele)))
+    return "".join(teile)
+
+
+def umzug_seite(k: dict, db) -> str:
+    import umzug as uz
+    c = uz.konfiguration(k)
+    gem = uz.vergleich(k, db)
+    zeilen = []
+    for g in gem:
+        diff = ("" if g.nr is None else
+                f'<span class="{"gut" if g.differenz < 0 else "schlecht" if g.differenz > 0 else ""}">'
+                f'{"+" if g.differenz > 0 else ""}{chf(g.differenz)}</span>')
+        zeilen.append([f"<b>{escape(g.name)}</b>" + ("" if g.nr is None else f' {_weg_knopf("umzug", g.nr, "Gemeinde löschen?")}'),
+                       f"{g.steuerfuss:g} %", "–" if g.region is None else str(g.region), chf(g.steuern),
+                       "–" if g.krankenkasse is None else chf(g.krankenkasse), chf(g.wohnen), chf(g.pendeln),
+                       chf(g.total), diff])
+    heute = ('<form method="post" action="umzug/heute" class="vergleich-form"><div class="felder">'
+             f'<label>Wohnkosten heute pro Monat<input name="wohnkosten_heute" inputmode="numeric" value="{float(c.get("wohnkosten_heute") or 0):g}"></label>'
+             f'<label>Arbeitsweg heute km (einfach, alle)<input name="arbeitsweg_km_heute" inputmode="decimal" value="{float(c.get("arbeitsweg_km_heute") or 0):g}"></label>'
+             '</div><div class="zeile"><button class="zweit">Speichern</button></div></form>')
+    form = _liste_form("umzug", [
+        '<label>Gemeinde<input name="name" required></label>',
+        '<label>Steuerfuss % der Staatssteuer<input name="steuerfuss" inputmode="decimal" required></label>',
+        '<label>Prämienregion<input name="region" inputmode="numeric" placeholder="1, 2 oder 3"></label>',
+        '<label>Wohnkosten pro Monat<input name="wohnkosten" inputmode="numeric"></label>',
+        '<label>Arbeitsweg km (einfach)<input name="arbeitsweg_km" inputmode="decimal"></label>'])
+    spalten = erklaerung(
+        '<ul class="hinweise"><li>Alles pro Jahr. <b>Steuern:</b> Staats- und Gemeindesteuer auf dem Einkommen; die '
+        'Staatssteuer bleibt gleich, die Gemeindesteuer folgt dem Steuerfuss.</li><li><b>Krankenkasse:</b> '
+        'Grundversicherung des Haushalts mit gleicher Franchise und gleichem Modell in der Prämienregion.</li>'
+        f'<li><b>Arbeitsweg:</b> km × 2 × {float(c["arbeitstage"]):g} Tage × CHF {float(c["km_kosten"]):.2f} '
+        '(Auto, Vollkosten).</li></ul>', "Was ist gerechnet?")
+    teile = [karte("Gemeinden im Vergleich", tabelle(
+        ["Gemeinde", "Steuerfuss", "Region", "Steuern", "Krankenkasse", "Wohnen", "Arbeitsweg", "Total", "gegenüber heute"],
+        zeilen, zahlen_ab=1, responsiv=False) + spalten + heute
+        + hinweisliste(list(dict.fromkeys(h for g in gem for h in g.hinweise))
+                       + ["Den Steuerfuss jeder Gemeinde findest du auf der Website des Kantons (Steuerfüsse der Gemeinden)."
+                          " Vermögenssteuer, Liegenschaftssteuer, Handänderung und Umzugskosten sind nicht gerechnet."])),
+             karte("Gemeinde hinzufügen", form, zu=len(gem) > 1)]
+    if not gem[0].steuerfuss:
+        teile.insert(0, '<p class="leise">⚠️ Ohne den heutigen Gemeindesteuerfuss rechnet die App die Steuern der '
+                        'Gemeinden wie heute – bitte unter <a href="einstellungen#f-steuern-gemeindesteuerfuss">'
+                        'Einstellungen → Steuern</a> eintragen.</p>')
+    return "".join(teile)
+
+
+def nebenerwerb_seite(k: dict, db) -> str:
+    import nebenerwerb as ne
+    faelle = ne.rechnen(k)
+    teile = []
+    if faelle:
+        zeilen = [[f"<b>{escape(f.person)}</b> " + _weg_knopf("nebenerwerb", f.nr, "Eintrag löschen?"),
+                   "Nebenerwerb" if f.art == "neben" else "ganz selbständig", chf(f.gewinn), chf(f.ahv), chf(f.steuern),
+                   f"<b>{chf(f.netto)}</b>", chf(f.dreia_max) if f.dreia_max else "–",
+                   chf(f.dreia_ersparnis) if f.dreia_ersparnis else "–"] for f in faelle]
+        teile.append(karte("Was vom Gewinn bleibt", tabelle(
+            ["Person", "Art", "Gewinn", "AHV/IV/EO", "Steuern", "bleibt", "3a zusätzlich", "Steuern gespart mit 3a"],
+            zeilen, zahlen_ab=2, responsiv=False)
+            + hinweisliste(list(dict.fromkeys(h for f in faelle for h in f.hinweise)))))
+    form = _liste_form("nebenerwerb", [
+        f'<label>Person<select name="person">{_person_wahl(k)}</select></label>',
+        '<label>Gewinn pro Jahr (nach Aufwand)<input name="gewinn" inputmode="numeric" required></label>',
+        '<label>Art<select name="art"><option value="neben">neben der Anstellung</option>'
+        '<option value="haupt">ganz selbständig (ohne PK)</option></select></label>'], "Rechnen")
+    teile.append(karte("Szenario erfassen", form, zu=bool(faelle)))
+    teile.append('<p class="leise">AHV-Beiträge 2026 (10 %, sinkende Skala ab CHF 10\'100 linear angenähert), Steuern '
+                 'mit eurem Tarif. Vereinfacht – die Ausgleichskasse rechnet mit dem Gewinn laut Steuerveranlagung.</p>')
+    return "".join(teile)
+
+
+def nachhaltigkeit_karte(k: dict, db) -> str:
+    import wertschriften as ws
+    u = ws.uebersicht(k, db)
+    if not u or not u.positionen:
+        return ""
+    n = ws.nachhaltigkeit(k, u)
+    zeilen = []
+    for p, ja, quelle in n["positionen"]:
+        schl = escape(p.isin or p.name)
+        wahl = "".join(f'<option value="{w}"{" selected" if s_ else ""}>{t}</option>' for w, t, s_ in (
+            ("auto", "automatisch", quelle != "eigene Einstufung"), ("ja", "nachhaltig", quelle == "eigene Einstufung" and ja),
+            ("nein", "nicht nachhaltig", quelle == "eigene Einstufung" and ja is False)))
+        zeilen.append([escape(p.name), chf(p.wert),
+                       '<span class="gut">ja</span>' if ja else '<span class="leise">unbekannt</span>' if ja is None else "nein",
+                       escape(quelle) or "–", f'<select name="esg_{schl}" aria-label="Einstufung {escape(p.name)}">{wahl}</select>'])
+    kpis = (f'<div class="kpis">{kpi(f"{n["anteil"]:.0f} %", "nachhaltig ausgerichtet")}'
+            f'{kpi(str(n["unbekannt"]), "Positionen ohne Angabe")}</div>')
+    return karte("Nachhaltigkeit", kpis + '<form method="post" action="vermoegen/wertschriften/esg">'
+                 + tabelle(["Titel", "Wert", "nachhaltig", "Quelle", "Einstufung"], zeilen, zahlen_ab=1, responsiv=True)
+                 + '<div class="zeile"><button class="zweit">Einstufung speichern</button></div></form>'
+                 + '<p class="leise">Automatisch aus dem Fondsnamen (ESG, SRI, Sustainable, Climate, Paris-aligned …) – '
+                   'eine Selbstdeklaration des Anbieters, kein Gütesiegel. Genauer: Factsheet bzw. Nachhaltigkeitsbericht '
+                   'des Fonds; die eigene Einstufung geht vor.</p>', zu=True, kurz=f'{n["anteil"]:.0f} % nachhaltig')
+
+
 def checklisten(k: dict, db) -> str:
     """Monats-Check und Jahresabschluss: geführt, mit Status aus den Daten."""
     import checklisten as cl
@@ -1774,7 +1963,7 @@ angeben.</p>
             + karte("CSV importieren (eigene Liste)", importieren, True) + "</div>"
             + '<div class="raster">' + karte("Verlauf", dg.linie({"Nettovermögen": vm.verlauf(db)}))
             + karte("Nach Art", tabelle(["Art", "CHF"], arten_zeilen), True) + "</div>"
-            + dreia_karte(k, db) + wertschriften_karte(k, db) + anlage_karte(k, db))
+            + dreia_karte(k, db) + wertschriften_karte(k, db) + nachhaltigkeit_karte(k, db) + anlage_karte(k, db))
 
 
 PERSONEN_TEILE = [("konten", "Konten", "var(--c1)", 1), ("wertschriften", "Wertschriften, Krypto", "var(--c2)", 1),

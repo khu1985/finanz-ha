@@ -29,6 +29,56 @@ SPERRE = threading.Lock()
 MAX_UPLOAD = 16 * 1024 * 1024   # Grenze des Home-Assistant-Ingress pro Anfrage
 
 MIT_ABFRAGE = {"steuerzahlung", "simulationen", "lebensereignisse", "nachlass/fragebogen", "verfuegungen", "steuererklaerung", "bericht", "dokumente", "vorschlaege"}
+# Listen in der Konfiguration, die eine Seite selbst pflegt: Name → (Pfad in der Konfiguration, Felder, Zielseite)
+LISTEN = {
+    "generationen": (("generationen", "posten"), {"art": str, "person": str, "wer": str, "betrag": float, "jahr": int,
+                                                  "bis": int}, "generationen"),
+    "sparziele": (("sparziele",), {"name": str, "betrag": float, "datum": str, "konto": str, "stand": float},
+                  "sparziele"),
+    "umzug": (("umzug", "gemeinden"), {"name": str, "steuerfuss": float, "region": int, "wohnkosten": float,
+                                       "arbeitsweg_km": float}, "umzug"),
+    "nebenerwerb": (("nebenerwerb",), {"person": str, "gewinn": float, "art": str}, "nebenerwerb"),
+}
+
+
+def _liste_bearbeiten(name: str, form: dict) -> tuple[str, str]:
+    """POST liste/<name>: aktion=neu (Felder), weg (nr) oder aendern (nr + Felder)."""
+    pfad_, felder, ziel = LISTEN[name]
+    k = konfig.laden()
+    behaelter = k
+    for teil in pfad_[:-1]:
+        behaelter = behaelter.setdefault(teil, {})
+    liste = behaelter.setdefault(pfad_[-1], []) or []
+    behaelter[pfad_[-1]] = liste
+    aktion = str(form.get("aktion") or "neu")
+    if aktion in ("weg", "aendern"):
+        nr = int(str(form.get("nr") or "-1"))
+        if not 0 <= nr < len(liste):
+            raise ValueError("Eintrag nicht gefunden.")
+        if aktion == "weg":
+            liste.pop(nr)
+            konfig.speichern(k)
+            return "Gelöscht.", ziel
+    eintrag = {} if aktion == "neu" else dict(liste[nr])
+    for f, typ in felder.items():
+        roh = str(form.get(f) if form.get(f) is not None else "").strip()
+        if roh == "":
+            continue
+        if typ is str:
+            eintrag[f] = roh[:120]
+        else:
+            wert = float(roh.replace("'", "").replace("’", "").replace(",", "."))
+            eintrag[f] = int(wert) if typ is int else wert
+    if aktion == "neu":
+        if not eintrag:
+            raise ValueError("Bitte die Felder ausfüllen.")
+        liste.append(eintrag)
+    else:
+        liste[nr] = eintrag
+    konfig.speichern(k)
+    return "Gespeichert.", ziel
+
+
 SEITEN = {
     "": ("Heute", seiten.heute),
     "uebersicht": ("Übersicht", seiten.uebersicht),
@@ -60,6 +110,10 @@ SEITEN = {
     "nachlass/fragebogen": ("Fragebögen zum Nachlass", seiten.nachlass_fragebogen),
     "konkubinat": ("Konkubinat-Check", seiten.konkubinat_seite),
     "entnahme": ("Entnahmeplan", seiten.entnahme_seite),
+    "generationen": ("Erben & Schenken", seiten.generationen_seite),
+    "sparziele": ("Sparziele", seiten.sparziele_seite),
+    "umzug": ("Umzug", seiten.umzug_seite),
+    "nebenerwerb": ("Nebenerwerb", seiten.nebenerwerb_seite),
     "pflege": ("Pflege im Alter", seiten.pflege_seite),
     "verfuegungen": ("Verfügungen", seiten.verfuegungen),
     "einstellungen": ("Einstellungen", seiten.einstellungen),
@@ -532,6 +586,30 @@ class Handler(BaseHTTPRequestHandler):
             with db() as v:
                 cl.abhaken(v, str(form.get("liste")), str(form.get("punkt")), not form.get("aus"))
             return ("Zurückgesetzt." if form.get("aus") else "Erledigt."), "checklisten"
+        if pfad.startswith("liste/") and pfad.split("/")[1] in LISTEN:
+            return _liste_bearbeiten(pfad.split("/")[1], form)
+        if pfad == "umzug/heute":
+            k = konfig.laden()
+            u_ = k.setdefault("umzug", {})
+            for f in ("wohnkosten_heute", "arbeitsweg_km_heute"):
+                roh = str(form.get(f) or "").strip().replace("'", "").replace(",", ".")
+                if roh:
+                    u_[f] = float(roh)
+            konfig.speichern(k)
+            return "Gespeichert.", "umzug"
+        if pfad == "vermoegen/wertschriften/esg":
+            k = konfig.laden()
+            esg = (k.setdefault("wertschriften", {}).get("nachhaltig") or {})
+            for feld, wert in form.items():
+                if feld.startswith("esg_"):
+                    w = str(wert.decode() if isinstance(wert, bytes) else wert)
+                    if w in ("ja", "nein"):
+                        esg[feld[4:].upper()] = w == "ja"
+                    else:
+                        esg.pop(feld[4:].upper(), None)
+            k["wertschriften"]["nachhaltig"] = esg
+            konfig.speichern(k)
+            return "Einstufung gespeichert.", "vermoegen#t-anlagen"
         if pfad in ("entnahme/annahmen", "pflege/annahmen"):
             k = konfig.laden()
             felder = ({"bis_alter": (60, 110), "abzuege": (0, 50_000)} if pfad.startswith("entnahme") else

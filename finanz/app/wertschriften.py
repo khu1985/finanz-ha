@@ -218,3 +218,29 @@ def hinweise(u: Uebersicht) -> list[str]:
     if u.kosten and u.kosten / u.wert * 100 > 0.6:
         h.append(f"Laufende Fondskosten {u.kosten / u.wert * 100:.2f} % pro Jahr – breite Indexfonds kosten oft unter 0,2 %.")
     return h
+
+
+# Nachhaltigkeit: Fondsnamen mit diesen Begriffen gelten als nachhaltig ausgerichtet (Selbstdeklaration des Anbieters,
+# kein Gütesiegel); eigene Einstufung je ISIN unter `wertschriften.nachhaltig` geht vor.
+ESG_WORTE = re.compile(r"\b(esg|sri|sustainab\w*|nachhaltig\w*|responsible|impact|climate|paris[- ]aligned|"
+                       r"low carbon|ex[- ]fossil|fossil[- ]free|green|screened|leaders)\b", re.I)
+
+
+def nachhaltigkeit(k: dict, u: Uebersicht) -> dict:
+    """Anteil nachhaltig ausgerichteter Positionen: {anteil, nachhaltig, unbekannt, positionen: [(Position, Status, Quelle)]}"""
+    eigen = {str(i).upper(): bool(v) for i, v in ((k.get("wertschriften") or {}).get("nachhaltig") or {}).items()}
+    zeilen = []
+    gruen = 0.0
+    for p in u.positionen:
+        schl = (p.isin or p.name).upper()
+        if schl in eigen:
+            ja, quelle = eigen[schl], "eigene Einstufung"
+        elif ESG_WORTE.search(p.name or ""):
+            ja, quelle = True, "Name des Fonds"
+        else:
+            ja, quelle = None, ""
+        if ja:
+            gruen += p.wert
+        zeilen.append((p, ja, quelle))
+    return {"anteil": round(gruen / u.wert * 100, 1) if u.wert else 0.0, "nachhaltig": round(gruen),
+            "unbekannt": sum(1 for _, ja, _ in zeilen if ja is None), "positionen": zeilen}

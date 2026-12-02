@@ -72,7 +72,8 @@ def _post(url, daten):
 
 @pytest.mark.parametrize("pfad", ["", "vorsorge", "steuern", "wohnen", "vermoegen", "versicherungen", "berater",
                                   "einstellungen", "protokoll", "aenderungen", "bericht", "budget", "kinder",
-                                  "szenarien", "nachlass", "notfall", "steuererklaerung", "dokumente", "vorschlaege"])
+                                  "szenarien", "nachlass", "notfall", "steuererklaerung", "dokumente", "vorschlaege",
+                                  "sparziele", "generationen", "umzug", "nebenerwerb", "entnahme", "pflege"])
 def test_seiten(server, pfad):
     req = urllib.request.Request(f"{server}/{pfad}", headers={"X-Ingress-Path": "/api/hassio_ingress/xyz"})
     html = urllib.request.urlopen(req).read().decode()
@@ -612,3 +613,18 @@ def test_vorschlaege_textauszuege_status(server, daten):
     html = urllib.request.urlopen(f"{server}/vorschlaege?auszuege=1").read().decode()
     assert "Textauszug/-auszüge angehängt" in html and "Dokument(e) mit Erkennungsproblemen" in html
     assert "Textauszug/-auszüge angehängt" not in urllib.request.urlopen(f"{server}/vorschlaege").read().decode()
+
+
+def test_listen_bearbeiten(server):
+    code, ziel = _post(f"{server}/liste/sparziele", {"aktion": "neu", "name": "Küche", "betrag": "30'000",
+                                                    "datum": "2028-06", "stand": "5000"})
+    assert code == 303 and ziel.startswith("/sparziele")
+    assert konfig.laden()["sparziele"][0] == {"name": "Küche", "betrag": 30000.0, "datum": "2028-06", "stand": 5000.0}
+    _post(f"{server}/liste/sparziele", {"aktion": "aendern", "nr": "0", "stand": "7000"})
+    assert konfig.laden()["sparziele"][0]["stand"] == 7000
+    html = urllib.request.urlopen(f"{server}/sparziele").read().decode()
+    assert "Küche" in html and 'class="kurz"' in html
+    _post(f"{server}/liste/sparziele", {"aktion": "weg", "nr": "0"})
+    assert konfig.laden()["sparziele"] == []
+    _post(f"{server}/liste/umzug", {"aktion": "neu", "name": "Musterdorf", "steuerfuss": "55"})
+    assert konfig.laden()["umzug"]["gemeinden"][0]["steuerfuss"] == 55

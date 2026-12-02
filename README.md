@@ -145,6 +145,10 @@ flowchart TB
 | `finanz/app/entnahme.py` | Entnahmeplan im Ruhestand: Rente oder Kapital (0 %, wie eingestellt, 50 %, 100 %) Jahr für Jahr mit Kapital-, Einkommens- und Vermögenssteuer, Vermögen mit 85 und am Ende, Bezugsplan |
 | `finanz/app/pflege.py` | Pflegefall im Alter: Heimkosten, Renten und Hilflosenentschädigung, wie lange das Vermögen reicht, Ergänzungsleistungen und Hausanteil im Konkubinat |
 | `finanz/app/zinsrisiko.py` | Zinsrisiko bei der Verlängerung der Hypothek: 2–6 % mit und ohne direkte Amortisation, Mehrkosten, Sparen danach, Tragbarkeit, Schmerzgrenze |
+| `finanz/app/generationen.py` | Erben & Schenken: erwartete Erbschaften, Erbvorbezüge, Schenkungen an Kinder, Unterstützung der Eltern – Jahr für Jahr mit Hinweisen zu Steuern, Pflichtteil, Ausgleichung und Vermögensverzicht |
+| `finanz/app/sparziele.py` | Sparziele mit Betrag, Datum und Konto: Fortschritt und nötiger Betrag pro Monat |
+| `finanz/app/umzug.py` | Umzug: Gemeinden nach Steuerfuss, Prämienregion, Wohnkosten und Arbeitsweg vergleichen |
+| `finanz/app/nebenerwerb.py` | Nebenerwerb bzw. Selbständigkeit: AHV/IV/EO-Beiträge, Steuern, was bleibt, grosse Säule 3a |
 | `finanz/app/konkubinat.py` | Konkubinat-Check: je Bereich (Tod, Urteilsunfähigkeit, Trennung, Kinder, Steuern und AHV) Lage, Status und nächster Schritt |
 | `finanz/app/checklisten.py` | Geführte Checklisten: Monats-Check und Jahresabschluss mit Status aus den Daten |
 | `finanz/app/verwaltung.py` | Übersicht, Duplikate und Löschen aller Dokumente |

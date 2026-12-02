@@ -1,5 +1,20 @@
 # Änderungen
 
+## 0.70.0 – 2026-12-02
+
+Fünf neue Perspektiven:
+- **Erben & Schenken** (Reiter unter Nachlass): erwartete Erbschaften, Erbvorbezüge, Schenkungen an Kinder und
+  Unterstützung der Eltern – Summen, Jahr für Jahr, netto bis zur Pensionierung, Hinweise zu Steuern, Pflichtteil,
+  Ausgleichung, Konkubinat, Vermögensverzicht bei Ergänzungsleistungen und Unterstützungsabzug.
+- **Sparziele** (Reiter unter Vermögen): Ziele mit Betrag, Datum und Konto, Fortschritt, nötiger Betrag pro Monat und
+  ob alles im geplanten Sparen Platz hat.
+- **Umzug** (Reiter unter Wohnen): Gemeinden nach Steuerfuss, Prämienregion, Wohnkosten und Arbeitsweg vergleichen.
+- **Nebenerwerb** (Reiter unter Finanzplan): AHV/IV/EO der Selbständigen 2026, Steuern, was bleibt, grosse Säule 3a
+  ohne Pensionskasse, Hinweise zu Absicherung.
+- **Nachhaltigkeit** (Vermögen → 3a & Anlagen): Anteil nachhaltig ausgerichteter Wertschriften, aus dem Fondsnamen oder
+  eigener Einstufung.
+- Kurz-Zeilen für die neuen Seiten.
+
 ## 0.69.0 – 2026-11-29
 
 Aus den Vorschlägen 0.68.2:

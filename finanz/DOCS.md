@@ -93,6 +93,9 @@ personen:
   statt jede Zeile als Karte zu zeigen. «Änderungen» zeigt die letzten fünf Versionen, ältere zugeklappt.
 - **Löschen** in Listen (Dokumente, Versicherungen, Konten) als kleines ✕ statt Text-Knopf; mehrere über die
   Auswahl-Kästchen.
+- **Nachhaltigkeit** (Vermögen → 3a & Anlagen): Anteil nachhaltig ausgerichteter Wertschriften – automatisch aus dem
+  Fondsnamen (ESG, SRI, Sustainable, Climate, Paris-aligned …, Selbstdeklaration des Anbieters) oder eigene Einstufung
+  je Position (`wertschriften.nachhaltig`).
 - **Screenreader:** Dateiauswahl und Textfelder ohne sichtbare Beschriftung haben eine Beschriftung für Screenreader.
 - **Filter** über längeren Tabellen (Konten, Dokumente, Versicherungen, Vorsorgedokumente, Wertschriften, Finanzplan
   Jahr für Jahr): «Filter» aufklappen; pro Spalte Textsuche («enthält …») oder – bei wenigen verschiedenen Werten wie
@@ -125,6 +128,10 @@ personen:
 | Checklisten | Reiter unter «Heute»: Monats-Check (Kontoauszüge, Saldi, fällige Aufgaben, Steuerzahlungen, erkannte Werte bestätigen, neue Dokumente) und Jahresabschluss (Saldi per 31.12., Lohnausweise, 3a-Bescheinigungen, Vorsorgeausweis, Wertschriften, Hypothek, Abzüge, Prämien, Steuererklärung bis 31.3.); Punkte mit Status aus den Daten haken sich selbst ab, die übrigen von Hand; offene Checklisten erscheinen als Erinnerung (Monats-Check fällig am 10., Jahresabschluss Januar bis April) |
 | Jahresbericht | Reiter unter «Heute»: Vergleich mit dem Vorjahr, das Wichtigste, Ampeln, Massnahmen der nächsten 12 Monate, Drucken |
 | Vorsorge | Pensionslücke, AHV, Pensionskasse, 3a, Vorsorgedokumente |
+| Sparziele | Reiter unter «Vermögen»: Ziele mit Betrag, Datum und Konto, Fortschritt, nötiger Betrag pro Monat (siehe [Sparziele](#sparziele)) |
+| Erben & Schenken | Reiter unter «Nachlass»: Geld zwischen den Generationen (siehe [Erben und Schenken](#erben-und-schenken)) |
+| Umzug | Reiter unter «Wohnen»: Gemeinden vergleichen (siehe [Umzug](#umzug)) |
+| Nebenerwerb | Reiter unter «Finanzplan»: Nebenerwerb bzw. Selbständigkeit (siehe [Nebenerwerb](#nebenerwerb)) |
 | Entnahmeplan | Reiter unter «Vorsorge»: Rente oder Kapital im Vergleich, Bezugsplan, Jahr für Jahr bis 95 (siehe [Entnahmeplan](#entnahmeplan-im-ruhestand)) |
 | Pflege im Alter | Reiter unter «Vorsorge»: Heimkosten, Deckung durch Renten und Vermögen, Ergänzungsleistungen (siehe [Pflege](#pflege-im-alter)) |
 | Steuern | Reiter «Steuern bezahlen»: offene Beträge je Steuerjahr (im Konkubinat pro Person), Fälligkeit, Vergütungs- und Verzugszins, Steuerkonto mit allen Positionen (auch aus den Buchungen); Steuern heute (pro Steuererklärung), Abzüge simulieren, Steuerdokumente mit Vergleich und Abgleich, E-Steuerauszug der Bank, Kapitalbezug |
@@ -270,6 +277,31 @@ Reiter unter Steuern: was pro Steuerjahr noch offen ist und bis wann.
   Gemeinde mit eigener Rechnung (Fälligkeit; Aufteilung über den Gemeindesteuerfuss). Für andere Kantone kennt die App den Vergütungszins 2026;
   die Fälligkeit (30. September angenommen) steht auf der provisorischen Rechnung.
 
+### Sparziele
+
+Reiter «Sparziele» unter Vermögen: Ziele (`sparziele`: name, betrag, datum als Monat, konto oder stand). Mit Konto zählt
+dessen Saldo als Stand, sonst der Stand von Hand (direkt in der Tabelle änderbar). Je Ziel: Fortschritt, Monate bis zum
+Datum und der nötige Betrag pro Monat; zusammen verglichen mit dem geplanten Sparen (`personen[].sparen_monat`).
+
+### Erben und Schenken
+
+Reiter «Erben & Schenken» unter Nachlass (`generationen.posten`): erwartete Erbschaften, erhaltene Erbvorbezüge und
+Schenkungen, Schenkungen an Kinder (einmalig) sowie Unterstützung der Eltern (Betrag pro Jahr von–bis). Die Seite
+zeigt die Summen, was bis zur Pensionierung je Person netto zusammenkommt, Jahr für Jahr (heutige Franken, ohne
+Rendite) und Hinweise: Steuer nach dem Wohnkanton der Erblasser bzw. Schenkenden (Nachkommen in BL befreit),
+Ausgleichung von Erbvorbezügen unter Geschwistern, Pflichtteil, Konkubinat (Erbe gehört der erbenden Person),
+Vermögensverzicht bei Ergänzungsleistungen (Schenkungen zählen weiter, minus 10'000 pro Jahr – mit dem Eintrittsalter
+aus «Pflege im Alter») und Unterstützungsabzug.
+
+### Nebenerwerb
+
+Reiter «Nebenerwerb» unter Finanzplan (`nebenerwerb`: person, gewinn, art neben/haupt): AHV/IV/EO der Selbständigen
+2026 – 10 % ab 60'500, sinkende Skala ab 10'100 mit 5.371 % (linear angenähert), Mindestbeitrag 530 (bei Nebenerwerb
+der tiefste Satz), Nebenerwerb bis 2'500 nur auf Wunsch –, Steuern mit eurem Tarif auf dem Gewinn nach AHV, was
+bleibt, und ohne Pensionskasse die «grosse» Säule 3a (20 % des Erwerbseinkommens, höchstens 36'288) mit der
+Steuerersparnis. Hinweise zu Anmeldung, provisorischen Beiträgen, UVG, Taggeld und freiwilliger BVG-Versicherung.
+Werte unter `kennzahlen` (z. B. `ahv_satz`, `dreia_gross`) übersteuerbar.
+
 ## Wohnen
 
 Tragbarkeit nach Bankenpraxis (Mieteinnahmen zu 80 %), Belehnung, maximal tragbarer Preis, effektive Kosten,
@@ -335,6 +367,16 @@ abziehbar), Mehrkosten pro Monat gegenüber heute inklusive übriger Wirkung des
 (`sparen_monat`) bleibt und die Tragbarkeit mit heutigen Löhnen und 1 % Unterhalt. Die **Schmerzgrenze** ist der
 Zins, bei dem das Sparen auf null fällt; Hinweise, ab welchem Zins die Tragbarkeit über der Grenze liegt und wie sich
 das Risiko absichern lässt.
+
+### Umzug
+
+Reiter «Umzug» unter Wohnen: Gemeinden im gleichen Kanton (`umzug.gemeinden`: name, steuerfuss in % der
+Staatssteuer, region, wohnkosten pro Monat, arbeitsweg_km) gegenüber heute (`umzug.wohnkosten_heute`,
+`arbeitsweg_km_heute`). Steuern: die heutige Staats- und Gemeindesteuer jeder Steuereinheit wird mit dem heutigen
+Gemeindesteuerfuss (Einstellungen → Steuern) aufgeteilt und mit dem neuen Fuss gerechnet. Krankenkasse:
+Grundversicherung mit gleicher Franchise und gleichem Modell in der Prämienregion (Prämien des Kantons müssen geladen
+sein). Arbeitsweg: km × 2 × `arbeitstage` (220) × `km_kosten` (0.70). Nicht gerechnet: Vermögens- und
+Liegenschaftssteuer, Handänderung, Umzugskosten, Kantonswechsel.
 
 ### Teilweise vermietet und Miteigentum
 
