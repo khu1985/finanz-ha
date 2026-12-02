@@ -65,10 +65,10 @@ personen:
   | Gruppe | Menüeintrag (Reiter) |
   |---|---|
   | Heute | Heute (Checklisten, Jahresbericht, Berater) |
-  | Geld | Budget (Liquidität 12 Monate), Vermögen (Sparen & Anlegen), Steuern (Steuern bezahlen, Steuererklärung) |
-  | Zukunft | Vorsorge, Finanzplan (Rechner, Simulationen, Lebensereignisse) |
-  | Familie & Wohnen | Wohnen (Solar & vZEV, Fahrzeuge), Kinder, Versicherungen |
-  | Absicherung | Nachlass (Verfügungen, Notfallordner) |
+  | Geld | Budget (Liquidität 12 Monate), Vermögen (Sparen & Anlegen, Sparziele), Steuern (Steuern bezahlen, Steuererklärung) |
+  | Zukunft | Vorsorge (Entnahmeplan, Pflege im Alter), Finanzplan (Rechner, Simulationen, Lebensereignisse, Nebenerwerb) |
+  | Familie & Wohnen | Wohnen (Solar & vZEV, Fahrzeuge, Umzug), Kinder, Versicherungen |
+  | Absicherung | Nachlass (Konkubinat, Erben & Schenken, Verfügungen, Notfallordner) |
   | App | Dokumente, Einstellungen (Datenqualität, Annahmen, Daten & Import, Vorschläge, Protokoll, Änderungen) |
 
   Auf grossen Bildschirmen als Seitenleiste, auf dem Handy hinter dem Knopf «Menü» – dort sind die Gruppen durch

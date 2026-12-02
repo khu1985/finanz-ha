@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.70.1 – 2026-12-02
+
+- **Doku:** Menü-Überblick mit allen Reitern (Sparziele, Entnahmeplan, Pflege im Alter, Nebenerwerb, Umzug,
+  Konkubinat, Erben & Schenken).
+
 ## 0.70.0 – 2026-12-02
 
 Fünf neue Perspektiven:
