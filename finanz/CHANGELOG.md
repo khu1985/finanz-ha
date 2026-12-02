@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.71.0 – 2026-12-02
+
+- **Tod eines Partners im Ruhestand** (Entnahmeplan, Teil «Tod eines Partners»): je Variante, was dem Überlebenden
+  bleibt – Renten vorher und nachher (AHV-Zuschlag bzw. Witwenrente bei Ehepaaren, PK-Partnerrente nur bei Meldung im
+  Konkubinat), Vermögen, Erbe (Konkubinat nur mit Testament, minus Erbschaftssteuer) und ob das Geld bis 95 reicht.
+- **Börsencrash zum Pensionsbeginn** (Entnahmeplan, Teil «Börsencrash»): Verlust im ersten Ruhestandsjahr je Variante,
+  empfohlene Reserve auf Konten; Crash, Aktienanteil und Reserve auf der Seite änderbar.
+- **Auszeit** (Reiter unter Finanzplan): Sabbatical, unbezahlter Urlaub, Weiterbildung – Lohnausfall, Steuern,
+  PK-Lücke, Kosten und Hinweise zu AHV, Unfall und 3a.
+- Der Entnahmeplan ist in Teile gegliedert (Rente oder Kapital, Tod eines Partners, Börsencrash).
+
 ## 0.70.1 – 2026-12-02
 
 - **Doku:** Menü-Überblick mit allen Reitern (Sparziele, Entnahmeplan, Pflege im Alter, Nebenerwerb, Umzug,

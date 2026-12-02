@@ -3150,3 +3150,42 @@ def test_perspektiven_0_70(k, tmp_path):
     kk["umzug"] = {"wohnkosten_heute": 2000, "gemeinden": [{"name": "Musterdorf", "steuerfuss": 40}]}
     g = uz.vergleich(kk, db)
     assert g[1].differenz == g[1].steuern - g[0].steuern < 0
+
+
+def test_hinterbliebene_auszeit_crash(k, tmp_path):
+    import auszeit as az
+    import entnahme as en
+    import hinterbliebene as hb
+    db = vm.verbinden(tmp_path / "f.sqlite")
+    kk = copy.deepcopy(k)
+    kk["haushalt"]["bedarf_ruhestand"] = 90_000
+    # Börsencrash: mit Crash nie mehr Vermögen als ohne
+    erg, reserve, luecke, h = en.stresstest(kk, db, 2026)
+    assert erg and all(x.vermoegen_85_crash <= x.vermoegen_85_normal for x in erg) and reserve >= 0
+    kk["entnahme"] = {"crash": 0}
+    assert all(x.verlust == 0 for x in en.stresstest(kk, db, 2026)[0])
+    # Tod eines Partners: je Variante zwei Szenarien; Konkubinat ohne Testament und Meldung → kein Erbe, keine PK-Rente
+    kk["haushalt"]["zivilstand"] = "ledig"
+    kk["steuern"].setdefault("personen", [{"person": p["name"], "steuerbar_bund": 80000, "steuerbar_kanton": 78000,
+                                           "steuer_kanton_gemeinde": 9000, "grenzsteuersatz_kanton": 20}
+                                          for p in kk["personen"]])
+    for p in kk["personen"]:
+        p.setdefault("risiko", {})["partner_bei_pk_gemeldet"] = False
+    e = hb.rechnen(kk, db, 2026)
+    assert e and e.szenarien and all(s.erbe == 0 and s.partnerrente_pk == 0 for s in e.szenarien)
+    assert any("Witwen" in x for x in e.hinweise)
+    kk["personen"][0]["risiko"]["partner_bei_pk_gemeldet"] = True
+    kk["nachlass"] = {"checkliste": {"testament": {kk["personen"][0]["name"]: True}}}
+    s0 = next(s for s in hb.rechnen(kk, db, 2026).szenarien if s.verstorben == kk["personen"][0]["name"]
+              and s.variante in ("rente", "eingestellt"))
+    assert s0.erbe > 0 or s0.vermoegen_eigen == 0
+    # Auszeit: 6 Monate unbezahlt
+    n0 = kk["personen"][0]["name"]
+    kk["auszeit"] = [{"person": n0, "beginn": "2027-07", "monate": 6, "lohn": 0, "kosten": 5000}]
+    f = az.rechnen(kk, db, date(2026, 12, 1))[0]
+    lohn = float(kk["personen"][0]["lohn_brutto"])
+    assert f.brutto_ausfall == round(lohn / 2) and f.netto_ausfall == round(lohn / 2 * 0.87)
+    assert f.total == f.netto_ausfall - f.steuern_gespart + 5000 and f.pk_gutschriften > 0
+    assert not any("ganzes Kalenderjahr" in x for x in f.hinweise)
+    kk["auszeit"] = [{"person": n0, "beginn": "2027-01", "monate": 12, "lohn": 0}]
+    assert any("ganzes Kalenderjahr" in x for x in az.rechnen(kk, db, date(2026, 12, 1))[0].hinweise)

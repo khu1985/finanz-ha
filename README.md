@@ -149,6 +149,8 @@ flowchart TB
 | `finanz/app/sparziele.py` | Sparziele mit Betrag, Datum und Konto: Fortschritt und nötiger Betrag pro Monat |
 | `finanz/app/umzug.py` | Umzug: Gemeinden nach Steuerfuss, Prämienregion, Wohnkosten und Arbeitsweg vergleichen |
 | `finanz/app/nebenerwerb.py` | Nebenerwerb bzw. Selbständigkeit: AHV/IV/EO-Beiträge, Steuern, was bleibt, grosse Säule 3a |
+| `finanz/app/hinterbliebene.py` | Tod eines Partners im Ruhestand: Renten, Erbe und Vermögen des Überlebenden je Bezugsvariante bis zum Endalter |
+| `finanz/app/auszeit.py` | Auszeit (Sabbatical, unbezahlter Urlaub, Weiterbildung): Lohnausfall, Steuern, PK-Lücke, AHV, Unfall |
 | `finanz/app/konkubinat.py` | Konkubinat-Check: je Bereich (Tod, Urteilsunfähigkeit, Trennung, Kinder, Steuern und AHV) Lage, Status und nächster Schritt |
 | `finanz/app/checklisten.py` | Geführte Checklisten: Monats-Check und Jahresabschluss mit Status aus den Daten |
 | `finanz/app/verwaltung.py` | Übersicht, Duplikate und Löschen aller Dokumente |

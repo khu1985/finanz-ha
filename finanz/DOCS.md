@@ -66,7 +66,7 @@ personen:
   |---|---|
   | Heute | Heute (Checklisten, Jahresbericht, Berater) |
   | Geld | Budget (Liquidität 12 Monate), Vermögen (Sparen & Anlegen, Sparziele), Steuern (Steuern bezahlen, Steuererklärung) |
-  | Zukunft | Vorsorge (Entnahmeplan, Pflege im Alter), Finanzplan (Rechner, Simulationen, Lebensereignisse, Nebenerwerb) |
+  | Zukunft | Vorsorge (Entnahmeplan, Pflege im Alter), Finanzplan (Rechner, Simulationen, Lebensereignisse, Nebenerwerb, Auszeit) |
   | Familie & Wohnen | Wohnen (Solar & vZEV, Fahrzeuge, Umzug), Kinder, Versicherungen |
   | Absicherung | Nachlass (Konkubinat, Erben & Schenken, Verfügungen, Notfallordner) |
   | App | Dokumente, Einstellungen (Datenqualität, Annahmen, Daten & Import, Vorschläge, Protokoll, Änderungen) |
@@ -132,7 +132,8 @@ personen:
 | Erben & Schenken | Reiter unter «Nachlass»: Geld zwischen den Generationen (siehe [Erben und Schenken](#erben-und-schenken)) |
 | Umzug | Reiter unter «Wohnen»: Gemeinden vergleichen (siehe [Umzug](#umzug)) |
 | Nebenerwerb | Reiter unter «Finanzplan»: Nebenerwerb bzw. Selbständigkeit (siehe [Nebenerwerb](#nebenerwerb)) |
-| Entnahmeplan | Reiter unter «Vorsorge»: Rente oder Kapital im Vergleich, Bezugsplan, Jahr für Jahr bis 95 (siehe [Entnahmeplan](#entnahmeplan-im-ruhestand)) |
+| Auszeit | Reiter unter «Finanzplan»: Sabbatical, unbezahlter Urlaub, Weiterbildung (siehe [Auszeit](#auszeit)) |
+| Entnahmeplan | Reiter unter «Vorsorge»: Rente oder Kapital im Vergleich, Bezugsplan, Jahr für Jahr bis 95, Tod eines Partners, Börsencrash (siehe [Entnahmeplan](#entnahmeplan-im-ruhestand)) |
 | Pflege im Alter | Reiter unter «Vorsorge»: Heimkosten, Deckung durch Renten und Vermögen, Ergänzungsleistungen (siehe [Pflege](#pflege-im-alter)) |
 | Steuern | Reiter «Steuern bezahlen»: offene Beträge je Steuerjahr (im Konkubinat pro Person), Fälligkeit, Vergütungs- und Verzugszins, Steuerkonto mit allen Positionen (auch aus den Buchungen); Steuern heute (pro Steuererklärung), Abzüge simulieren, Steuerdokumente mit Vergleich und Abgleich, E-Steuerauszug der Bank, Kapitalbezug |
 | Wohnen | Tragbarkeit, maximaler Kaufpreis, Wegfall Eigenmietwert, Amortisation bis zur Fälligkeit, Amortisation bei Fälligkeit im Vergleich (Höhe, Zins und Ertrag wählbar), Amortisationsstrategie (Varianten bis zur Pensionierung), Zinsrisiko bei der Verlängerung, Wert der Liegenschaft und Erneuerungsplanung; Reiter «Solar & vZEV» und «Fahrzeuge» |
@@ -200,7 +201,21 @@ Einkommenssteuer auf Renten und ⅓ des Vermögensertrags (`haushalt.entnahme_re
 pro Person (Standard 8'000) sowie Vermögenssteuer. Startvermögen: freie Konten heute (gemeinsame anteilig) plus
 `sparen_monat` bis zur Pensionierung ohne Rendite. Die Tabelle zeigt Renten im ersten Jahr, Kapital- und laufende
 Steuern, Vermögen mit 85 und am Ende und ob das Geld reicht; darunter der Bezugsplan und – zugeklappt – Jahr für Jahr.
-Vereinfacht: Tarife in heutigen Franken, keine Hinterlassenenrenten, Hypothek nicht zurückbezahlt.
+Vereinfacht: Tarife in heutigen Franken, keine Waisenrenten, Hypothek nicht zurückbezahlt.
+
+Teil **Tod eines Partners**: Stirbt eine Person mit `entnahme.tod_alter` (Standard 80), rechnet die App für jede
+Variante weiter, was dem Überlebenden bleibt – Vermögen (Ehepaar: je die Hälfte; Konkubinat: das eigene), Erbe
+(Ehepaar ohne Testament ½ neben Kindern bzw. alles, mit Testament ¾; Konkubinat nur mit Testament die verfügbare
+Quote minus Erbschaftssteuer), eigene AHV (Ehepaar ohne Plafonierung mit 20 % Verwitwetenzuschlag bzw. 80 % der Rente
+des Verstorbenen, höchstens die Maximalrente), eigene PK-Rente und die Partnerrente der PK
+(`personen[].pk.partnerrente_anteil`, Standard 60 % der Altersrente; im Konkubinat nur bei gemeldeter
+Partnerschaft). Bedarf allein: `entnahme.bedarf_allein` % (Standard 70) des Haushaltsbedarfs. Die Tabelle zeigt Renten
+vorher und nachher, Vermögen und Erbe, ob das Geld bis zum Endalter reicht und was übrig bleibt.
+
+Teil **Börsencrash**: Verlust von `entnahme.crash` % (Standard 30) auf dem Aktienanteil `entnahme.aktienanteil` %
+(Standard 50) im ersten Ruhestandsjahr, danach normale Rendite ohne Aufholeffekt. Je Variante: reicht das Geld noch,
+Vermögen mit 85 mit und ohne Crash, was am Ende fehlt. Empfohlene Reserve: die Entnahmen der ersten
+`entnahme.reserve_jahre` (Standard 3) Ruhestandsjahre auf Konten.
 
 ### Pflege im Alter
 
@@ -292,6 +307,15 @@ Rendite) und Hinweise: Steuer nach dem Wohnkanton der Erblasser bzw. Schenkenden
 Ausgleichung von Erbvorbezügen unter Geschwistern, Pflichtteil, Konkubinat (Erbe gehört der erbenden Person),
 Vermögensverzicht bei Ergänzungsleistungen (Schenkungen zählen weiter, minus 10'000 pro Jahr – mit dem Eintrittsalter
 aus «Pflege im Alter») und Unterstützungsabzug.
+
+### Auszeit
+
+Reiter «Auszeit» unter Finanzplan (`auszeit`: person, beginn als Monat, monate, lohn in % während der Auszeit,
+kosten einmalig, pk_weiter ja/nein): Lohnausfall brutto und netto (13 % Sozialabzüge), Steuerersparnis im Auszeitjahr
+(Rechnung im Folgejahr), entgangene PK-Altersgutschriften und die tiefere Rente ab der Pensionierung (mit Zins und
+Umwandlungssatz) bzw. die Beiträge, wenn die PK selbst weitergeführt wird, und was die Auszeit unter dem Strich
+kostet. Hinweise: AHV-Beitragsjahr (ganzes Kalenderjahr ohne Lohn → als Nichterwerbstätige anmelden), Unfall
+(Abredeversicherung), Risikodeckung der PK, kein 3a ohne Erwerbseinkommen, provisorische Steuerraten.
 
 ### Nebenerwerb
 

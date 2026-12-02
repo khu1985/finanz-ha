@@ -40,7 +40,7 @@ REITER = [
     [("steuern", "Planung und Dokumente"), ("steuerzahlung", "Steuern bezahlen"), ("steuererklaerung", "Steuererklärung")],
     [("vorsorge", "Vorsorge"), ("entnahme", "Entnahmeplan"), ("pflege", "Pflege im Alter")],
     [("finanzplan", "Finanzplan"), ("szenarien", "Rechner"), ("simulationen", "Simulationen"),
-     ("lebensereignisse", "Lebensereignisse"), ("nebenerwerb", "Nebenerwerb")],
+     ("lebensereignisse", "Lebensereignisse"), ("nebenerwerb", "Nebenerwerb"), ("auszeit", "Auszeit")],
     [("wohnen", "Wohnen"), ("solar", "Solar & vZEV"), ("fahrzeuge", "Fahrzeuge"), ("umzug", "Umzug")],
     [("nachlass", "Nachlass"), ("konkubinat", "Konkubinat"), ("generationen", "Erben & Schenken"),
      ("verfuegungen", "Verfügungen"),
@@ -86,6 +86,9 @@ UNTERTEILE: dict[str, list[tuple[str, str, list[str]]]] = {
     "notfall": [("todesfall", "Im Todesfall", ["Personen", "Erste Schritte", "Wen melden"]),
                 ("vermoegen", "Vermögen & Verträge", ["Konten", "Vorsorge", "Versicherungen", "Liegenschaft", "Testament"]),
                 ("kontakte", "Kontakte & Ablage", ["Wichtige Kontakte", "Wo liegt was", "Weitere Hinweise"])],
+    "entnahme": [("varianten", "Rente oder Kapital", ["Rente oder Kapital", "Bezugsplan", "Jahr für Jahr"]),
+                 ("tod", "Tod eines Partners", ["Tod eines Partners"]),
+                 ("crash", "Börsencrash", ["Börsencrash"])],
     "steuerzahlung": [("offen", "Offen & Konto", ["Offene Steuern", "Steuerkonto"]),
                       ("erfassen", "Erfassen & Bezug", ["Position erfassen", "Einstellungen zum Bezug", "So funktioniert"])],
     "vorschlaege": [("vorschlaege", "Vorschläge", ["Woher", "Vorschläge aus", "Weitergeben", "Eigene Idee"]),
@@ -904,9 +907,68 @@ def entnahme_seite(k: dict, db) -> str:
             teile.append(karte(f"Jahr für Jahr – {e}", tabelle(
                 ["Jahr", "Renten", "Kapital netto", "Steuern", "aus Vermögen", "Vermögen Ende"], z_, zahlen_ab=1),
                 zu=True, kurz="alle 5 Jahre und Bezugsjahre"))
-    teile.append('<p class="leise">Vereinfachte Planung: Tarife in heutigen Franken, keine Hinterlassenenrenten, keine '
+    teile.append(hinterbliebene_karte(k, db))
+    teile.append(stresstest_karte(k, db))
+    teile.append('<p class="leise">Vereinfachte Planung: Tarife in heutigen Franken, keine Waisenrenten, keine '
                  'Rückzahlung der Hypothek. Annahmen unter <a href="annahmen">Annahmen</a>.</p>')
     return "".join(teile)
+
+
+def hinterbliebene_karte(k: dict, db) -> str:
+    import entnahme as en
+    import hinterbliebene as hb
+    e = hb.rechnen(k, db)
+    if not e:
+        return ""
+    c = hb.konfiguration(k)
+    zeilen = []
+    for s_ in e.szenarien:
+        reicht = ('<span class="gut">ja</span>' if s_.reicht_bis is None else
+                  f'<span class="schlecht">bis {s_.reicht_bis}</span>')
+        zeilen.append([f"<b>{escape(s_.verstorben)}</b> ({s_.jahr})", escape(s_.ueberlebend), escape(s_.name),
+                       chf(s_.renten_vorher), chf(s_.renten_nachher), chf(s_.partnerrente_pk) if s_.partnerrente_pk else "–",
+                       chf(s_.vermoegen_eigen), chf(s_.erbe) if s_.erbe else "–", reicht, chf(s_.vermoegen_ende)])
+    form = ('<form method="post" action="entnahme/annahmen" class="vergleich-form"><div class="felder">'
+            f'<label>Tod mit Alter<input name="tod_alter" inputmode="numeric" value="{int(c["tod_alter"])}"></label>'
+            f'<label>Bedarf allein in %<input name="bedarf_allein" inputmode="numeric" value="{float(c["bedarf_allein"]):g}"></label>'
+            '</div><div class="zeile"><button>Aktualisieren</button></div></form>')
+    spalten = erklaerung(
+        '<ul class="hinweise"><li>Heutige Franken pro Jahr. <b>Renten vorher:</b> AHV und PK beider im Todesjahr; '
+        '<b>nachher:</b> des Überlebenden inklusive Partnerrente der PK (Ehepaar: AHV ohne Plafonierung mit 20 % '
+        'Zuschlag).</li><li><b>Vermögen eigen / Erbe:</b> was dem Überlebenden gehört bzw. zufällt (Konkubinat nur mit '
+        'Testament, minus Erbschaftssteuer).</li><li><b>reicht:</b> bis zum Endalter des Überlebenden, mit '
+        f'{float(c["bedarf_allein"]):g} % des Haushaltsbedarfs.</li></ul>', "Was ist gerechnet?")
+    return karte("Tod eines Partners im Ruhestand", form + tabelle(
+        ["Tod (Jahr)", "überlebt", "Variante", "Renten vorher", "nachher", "davon PK-Partnerrente", "Vermögen eigen",
+         "Erbe", "reicht", f"Vermögen mit {en.konfiguration(k)['bis_alter']}"], zeilen, zahlen_ab=3, responsiv=False)
+        + spalten + hinweisliste(e.hinweise))
+
+
+def stresstest_karte(k: dict, db) -> str:
+    import entnahme as en
+    t = en.stresstest(k, db)
+    if not t:
+        return ""
+    erg, reserve, luecke, h = t
+    c = en.konfiguration(k)
+    zeilen = []
+    for x in erg:
+        def reicht(j):
+            return '<span class="gut">ja</span>' if j is None else f'<span class="schlecht">bis {j}</span>'
+        zeilen.append([f"<b>{escape(x.name.split(' (')[0])}</b>", reicht(x.reicht_normal), reicht(x.reicht_crash),
+                       chf(x.vermoegen_85_normal), chf(x.vermoegen_85_crash), chf(x.verlust)])
+    form = ('<form method="post" action="entnahme/annahmen" class="vergleich-form"><div class="felder">'
+            f'<label>Crash in %<input name="crash" inputmode="numeric" value="{float(c["crash"]):g}"></label>'
+            f'<label>Aktienanteil in %<input name="aktienanteil" inputmode="numeric" value="{float(c["aktienanteil"]):g}"></label>'
+            f'<label>Reserve in Jahren<input name="reserve_jahre" inputmode="numeric" value="{float(c["reserve_jahre"]):g}"></label>'
+            '</div><div class="zeile"><button>Aktualisieren</button></div></form>')
+    kpis = (f'<div class="kpis">{kpi(chf(reserve), "empfohlene Reserve auf Konten")}'
+            f'{kpi(chf(luecke), "Entnahme pro Jahr aus dem Vermögen")}</div>')
+    return karte("Börsencrash zum Pensionsbeginn", kpis + form + tabelle(
+        ["Variante", "reicht normal", "reicht mit Crash", "Vermögen mit 85", "mit Crash", "weniger am Ende"], zeilen,
+        zahlen_ab=1, responsiv=False) + hinweisliste(h)
+        + '<p class="leise">Verlust im ersten Ruhestandsjahr, danach die normale Rendite – ohne Aufholeffekt '
+          '(vorsichtig).</p>')
 
 
 def pflege_seite(k: dict, db) -> str:
@@ -1110,6 +1172,38 @@ def nebenerwerb_seite(k: dict, db) -> str:
     teile.append(karte("Szenario erfassen", form, zu=bool(faelle)))
     teile.append('<p class="leise">AHV-Beiträge 2026 (10 %, sinkende Skala ab CHF 10\'100 linear angenähert), Steuern '
                  'mit eurem Tarif. Vereinfacht – die Ausgleichskasse rechnet mit dem Gewinn laut Steuerveranlagung.</p>')
+    return "".join(teile)
+
+
+def auszeit_seite(k: dict, db) -> str:
+    import auszeit as az
+    faelle = az.rechnen(k, db)
+    teile = []
+    for f in faelle:
+        kpis = (f'<div class="kpis">{kpi(chf(f.total), "kostet unter dem Strich")}'
+                f'{kpi(chf(f.netto_ausfall), "Lohnausfall netto")}{kpi(chf(f.steuern_gespart), "Steuern gespart")}'
+                f'{kpi(chf(f.pk_rente_weniger), "PK-Rente pro Jahr weniger" if not f.pk_selbst else "PK weitergeführt")}</div>')
+        zeilen = [["Lohnausfall brutto", chf(f.brutto_ausfall)], ["Lohnausfall netto", chf(f.netto_ausfall)],
+                  ["Steuern gespart (Folgejahr)", "−" + chf(f.steuern_gespart)], ["Kosten (Weiterbildung, Reise …)", chf(f.kosten)],
+                  ["PK selbst weitergeführt", chf(f.pk_selbst) if f.pk_selbst else "–"],
+                  ["<b>Total</b>", f"<b>{chf(f.total)}</b>"],
+                  ["Entgangene PK-Altersgutschriften", chf(f.pk_gutschriften)],
+                  ["Frei verfügbares Vermögen heute", chf(f.frei)]]
+        titel = (f"Auszeit {f.person}: {f.monate} Monate ab {f.beginn:%m.%Y}"
+                 + (f" ({f.lohn_prozent:g} % Lohn)" if f.lohn_prozent else " (unbezahlt)"))
+        teile.append(karte(titel, kpis + tabelle(["", "CHF"], zeilen, zahlen_ab=1) + hinweisliste(f.hinweise)
+                           + _weg_knopf("auszeit", f.nr, "Auszeit löschen?")))
+    form = _liste_form("auszeit", [
+        f'<label>Person<select name="person">{_person_wahl(k)}</select></label>',
+        f'<label>Beginn<input name="beginn" type="month" required value="{date.today().year + 1}-01"></label>',
+        '<label>Monate<input name="monate" inputmode="numeric" value="3" required></label>',
+        '<label>Lohn während der Auszeit in %<input name="lohn" inputmode="numeric" value="0"></label>',
+        '<label>Kosten (einmalig)<input name="kosten" inputmode="numeric"></label>',
+        '<label>PK selbst weiterführen<select name="pk_weiter"><option value="nein">nein</option>'
+        '<option value="ja">ja</option></select></label>'], "Rechnen")
+    teile.append(karte("Auszeit planen", form, zu=bool(faelle)))
+    teile.append('<p class="leise">Vereinfacht: Sozialabzüge 13 %, PK-Lücke mit Zins und Umwandlungssatz bis zur '
+                 'Pensionierung, Steuern mit eurem Tarif. Details mit Arbeitgeber, PK und Ausgleichskasse klären.</p>')
     return "".join(teile)
 
 

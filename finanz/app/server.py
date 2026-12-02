@@ -38,6 +38,8 @@ LISTEN = {
     "umzug": (("umzug", "gemeinden"), {"name": str, "steuerfuss": float, "region": int, "wohnkosten": float,
                                        "arbeitsweg_km": float}, "umzug"),
     "nebenerwerb": (("nebenerwerb",), {"person": str, "gewinn": float, "art": str}, "nebenerwerb"),
+    "auszeit": (("auszeit",), {"person": str, "beginn": str, "monate": int, "lohn": float, "kosten": float,
+                               "pk_weiter": str}, "auszeit"),
 }
 
 
@@ -114,6 +116,7 @@ SEITEN = {
     "sparziele": ("Sparziele", seiten.sparziele_seite),
     "umzug": ("Umzug", seiten.umzug_seite),
     "nebenerwerb": ("Nebenerwerb", seiten.nebenerwerb_seite),
+    "auszeit": ("Auszeit", seiten.auszeit_seite),
     "pflege": ("Pflege im Alter", seiten.pflege_seite),
     "verfuegungen": ("Verfügungen", seiten.verfuegungen),
     "einstellungen": ("Einstellungen", seiten.einstellungen),
@@ -612,7 +615,9 @@ class Handler(BaseHTTPRequestHandler):
             return "Einstufung gespeichert.", "vermoegen#t-anlagen"
         if pfad in ("entnahme/annahmen", "pflege/annahmen"):
             k = konfig.laden()
-            felder = ({"bis_alter": (60, 110), "abzuege": (0, 50_000)} if pfad.startswith("entnahme") else
+            felder = ({"bis_alter": (60, 110), "abzuege": (0, 50_000), "tod_alter": (60, 105),
+                       "bedarf_allein": (30, 100), "crash": (0, 80), "aktienanteil": (0, 100), "reserve_jahre": (0, 10)}
+                      if pfad.startswith("entnahme") else
                       {"taxe_tag": (50, 600), "eintritt_alter": (60, 105), "dauer_jahre": (1, 20)})
             ziel = k.setdefault(pfad.split("/")[0], {})
             for f, (lo, hi) in felder.items():

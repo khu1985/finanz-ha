@@ -22,7 +22,7 @@ import copy
 from dataclasses import dataclass, field
 from datetime import date
 
-STANDARD = {"bis_alter": 95, "abzuege": 8000}
+STANDARD = {"bis_alter": 95, "abzuege": 8000, "crash": 30, "aktienanteil": 50, "reserve_jahre": 3}
 
 
 @dataclass
@@ -93,7 +93,8 @@ def _einkommenssteuer(e, steuerbar: float, kz: dict) -> float:
     return st.bundessteuer(steuerbar, e.verheiratet, 0, kz) + st.kantonssteuer(steuerbar, e.st)
 
 
-def _rechnen(k: dict, db, schluessel: str, name: str, anteil: float | None, jetzt: int) -> Variante:
+def _rechnen(k: dict, db, schluessel: str, name: str, anteil: float | None, jetzt: int, crash: float = 0.0) -> Variante:
+    """`crash`: Verlust des Vermögens im ersten Ruhestandsjahr (Anteil 0–1, schon mit dem Aktienanteil gewichtet)."""
     import steuern as st
     import vorsorge as vs
     kk = copy.deepcopy(k)
@@ -150,7 +151,8 @@ def _rechnen(k: dict, db, schluessel: str, name: str, anteil: float | None, jetz
             v.steuern_laufend += steuer
             kap = kap_netto.get(j, 0.0) if j >= start else 0.0
             entnahme = max(0.0, bedarf + steuer - ahv_j - pk_j)
-            vermoegen = vermoegen * (1 + real) + kap - entnahme
+            faktor = (1 + real) * (1 - crash) if crash and j == start else (1 + real)
+            vermoegen = vermoegen * faktor + kap - entnahme
             luecke = 0.0
             if vermoegen < 0:
                 luecke = -vermoegen
@@ -225,3 +227,50 @@ def _hinweise(k: dict, varianten: list[Variante], kv: dict, jetzt: int) -> list[
              "3 Jahre nach dem letzten Einkauf), Freizügigkeitsguthaben bis 5 Jahre nach dem Rentenalter aufschieben – "
              "verschiedene Jahre senken die Progression.")
     return h
+
+
+@dataclass
+class Stress:
+    variante: str
+    name: str
+    reicht_normal: int | None
+    reicht_crash: int | None
+    vermoegen_85_normal: float
+    vermoegen_85_crash: float
+    verlust: float                       # Vermögen am Ende: normal − Crash
+
+
+def stresstest(k: dict, db, jetzt: int | None = None) -> tuple[list[Stress], float, float, list[str]] | None:
+    """Börsencrash im ersten Ruhestandsjahr: `crash` % auf dem Aktienanteil (`aktienanteil` %), danach normale Rendite.
+    Gibt (Varianten, empfohlene Reserve, Lücke pro Jahr, Hinweise) zurück."""
+    jetzt = jetzt or date.today().year
+    p = rechnen(k, db, jetzt)
+    if not p:
+        return None
+    c = konfiguration(k)
+    verlust = float(c["crash"]) / 100 * float(c["aktienanteil"]) / 100
+    erg = []
+    for v in p.varianten:
+        s_ = _rechnen(k, db, v.schluessel, v.name, v.anteil, jetzt, crash=verlust)
+        erg.append(Stress(v.schluessel, v.name, v.reicht_bis, s_.reicht_bis, round(v.vermoegen_85),
+                          round(s_.vermoegen_85), round(v.vermoegen_ende - s_.vermoegen_ende)))
+    eing = next((v for v in p.varianten if v.schluessel == "eingestellt"), p.varianten[0])
+    n = int(float(c["reserve_jahre"]))
+    reserve = sum(z.entnahme for zs in eing.jahre.values() for z in zs[:n])
+    luecke = reserve / max(1, n)
+    h = [f"Ein Crash von {float(c['crash']):.0f} % auf {float(c['aktienanteil']):.0f} % Aktien kostet im ersten "
+         f"Ruhestandsjahr rund {verlust * 100:.0f} % des Vermögens. Weil dann gleichzeitig entnommen wird, erholt sich "
+         "das Vermögen schlechter als bei einem Crash später (Reihenfolge-Risiko)."]
+    knapp = [x for x in erg if x.reicht_crash is not None and x.reicht_normal is None]
+    for x in knapp:
+        h.append(f"«{x.name}»: Mit dem Crash reicht das Geld nur bis {x.reicht_crash}.")
+    if not knapp and all(x.reicht_crash is None for x in erg):
+        h.append("Das Geld reicht in allen Varianten auch mit dem Crash bis zum Endalter.")
+    if reserve > 0:
+        h.append(f"Reserve: die Entnahmen der ersten {n} Ruhestandsjahre (rund {_chf(reserve)}) auf Konten oder "
+                 "kurzfristig anlegen – dann muss nach einem Crash nichts tief verkauft werden.")
+    else:
+        h.append("Renten decken den Bedarf in den ersten Ruhestandsjahren – ein Crash trifft nur das Vermögen, nicht "
+                 "den Lebensunterhalt.")
+    h.append("Eine höhere Rente (statt Kapital) senkt das Risiko, weil weniger aus dem Vermögen entnommen wird.")
+    return erg, round(reserve), round(luecke), h

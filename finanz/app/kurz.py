@@ -208,13 +208,21 @@ def _generationen(k, db) -> str:
     return f"Erwartet bzw. erhalten {_chf(p.rein)}, an Kinder und Eltern {_chf(p.raus)} (heutige Franken)."
 
 
+def _auszeit(k, db) -> str:
+    import auszeit as az
+    f = az.rechnen(k, db)
+    if not f:
+        return "Auszeit planen: Lohnausfall, Steuern, Pensionskasse, AHV und Unfall auf einen Blick."
+    return "; ".join(f"{x.person}, {x.monate} Monate: kostet rund {_chf(x.total)}" for x in f) + "."
+
+
 SAETZE = {"budget": _budget, "vermoegen": _vermoegen, "steuern": _steuern, "vorsorge": _vorsorge,
           "wohnen": _wohnen, "versicherungen": _versicherungen, "kinder": _kinder, "fahrzeuge": _fahrzeuge,
           "finanzplan": None, "nachlass": None, "konkubinat": _konkubinat,
           "liquiditaet": _liquiditaet, "sparplan": _sparplan, "steuerzahlung": _steuerzahlung,
           "steuererklaerung": _steuererklaerung, "lebensereignisse": _lebensereignisse, "entnahme": _entnahme,
           "pflege": _pflege, "sparziele": _sparziele, "umzug": _umzug, "nebenerwerb": _nebenerwerb,
-          "generationen": _generationen}
+          "generationen": _generationen, "auszeit": _auszeit}
 
 
 def satz(pfad: str, k: dict, db) -> str:
